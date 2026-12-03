@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796267786389,
+      "tag": "0000_meetshield_case_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796268091488,
+      "tag": "0001_meetshield_audit_function_lockdown",
+      "breakpoints": true
+    }
+  ]
+}

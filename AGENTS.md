@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## MeetShield architecture
+- Keep raw meeting-media analysis in the browser; store case records and append-only activity in Lovable Cloud, and retain files only in private, case-owner-scoped storage so investigations stay private without losing accountability.
