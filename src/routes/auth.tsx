@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowRight, LoaderCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, LoaderCircle, ShieldCheck } from "lucide-react";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -163,7 +164,13 @@ function AuthPage() {
         </div>
       </section>
 
-      <section className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-8">
+      <section className="relative flex min-h-screen items-center justify-center px-4 py-8 sm:px-8">
+        <div className="absolute right-4 top-4 flex items-center gap-2 sm:right-8 sm:top-6">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="size-3.5" aria-hidden="true" /> Home
+          </Link>
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-[440px]">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <div className="flex size-9 items-center justify-center rounded-md bg-primary text-primary-foreground">

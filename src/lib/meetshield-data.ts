@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
+import type { ExtendedProfileMetadata } from "@/lib/preferences";
+import { CaseInputSchema, ProfileSettingsSchema, enforceRateLimit } from "@/lib/security";
 
 export const CASE_STATUSES = ["OPEN", "ANALYZING", "PENDING_REVIEW", "CLOSED"] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];
@@ -133,9 +135,11 @@ export function profileQueryOptions(userId: string) {
 }
 
 export async function createCase(input: { title: string; sourceContext: string }) {
+  enforceRateLimit("case:create", 20, 60_000);
+  const parsed = CaseInputSchema.parse(input);
   const { data, error } = await supabase
     .from("cases")
-    .insert({ title: input.title.trim(), source_context: input.sourceContext.trim() })
+    .insert({ title: parsed.title, source_context: parsed.sourceContext })
     .select(CASE_COLUMNS)
     .single();
   if (error) throw error;
@@ -146,6 +150,7 @@ export async function updateCase(
   caseId: string,
   changes: Partial<Pick<CaseRecord, "title" | "source_context" | "status">>,
 ) {
+  enforceRateLimit(`case:update:${caseId}`, 40, 60_000);
   const { data, error } = await supabase
     .from("cases")
     .update(changes)
@@ -157,6 +162,7 @@ export async function updateCase(
 }
 
 export async function updateDisplayName(userId: string, displayName: string) {
+  enforceRateLimit(`profile:update:${userId}`, 20, 60_000);
   const { data, error } = await supabase
     .from("profiles")
     .update({ display_name: displayName.trim() })
@@ -165,6 +171,56 @@ export async function updateDisplayName(userId: string, displayName: string) {
     .single();
   if (error) throw error;
   return data as ProfileRecord;
+}
+
+export async function updateAvatarPath(userId: string, avatarPath: string | null) {
+  enforceRateLimit(`profile:avatar:${userId}`, 15, 60_000);
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ avatar_path: avatarPath })
+    .eq("id", userId)
+    .select("id, display_name, avatar_path, created_at, updated_at")
+    .single();
+  if (error) throw error;
+  return data as ProfileRecord;
+}
+
+export async function saveExtendedProfile(
+  userId: string,
+  input: {
+    displayName: string;
+  } & Omit<ExtendedProfileMetadata, "badgeId">,
+) {
+  enforceRateLimit(`profile:save:${userId}`, 20, 60_000);
+  const parsed = ProfileSettingsSchema.parse(input);
+
+  const [profileResult, authResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .update({ display_name: parsed.displayName })
+      .eq("id", userId)
+      .select("id, display_name, avatar_path, created_at, updated_at")
+      .single(),
+    supabase.auth.updateUser({
+      data: {
+        display_name: parsed.displayName,
+        role: parsed.role,
+        jobTitle: parsed.jobTitle,
+        department: parsed.department,
+        organization: parsed.organization,
+        phone: parsed.phone,
+        bio: parsed.bio,
+        preferences: parsed.preferences,
+      },
+    }),
+  ]);
+
+  if (profileResult.error) throw profileResult.error;
+  if (authResult.error) throw authResult.error;
+  return {
+    profile: profileResult.data as ProfileRecord,
+    user: authResult.data.user,
+  };
 }
 
 export function formatCaseReference(caseId: string) {

@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { MeetShieldShell } from "@/components/MeetShieldShell";
-import { profileQueryOptions } from "@/lib/meetshield-data";
 import { supabase } from "@/integrations/supabase/client";
+import { profileQueryOptions } from "@/lib/meetshield-data";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -17,5 +17,5 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const { currentUser } = Route.useRouteContext();
-  return <MeetShieldShell userId={currentUser.id} />;
+  return <MeetShieldShell user={currentUser} />;
 }
