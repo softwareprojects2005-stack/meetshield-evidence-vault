@@ -23,7 +23,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,17 +38,12 @@ import {
   type CaseStatus,
 } from "@/lib/meetshield-data";
 import { extractExtendedProfile, formatTimestamp } from "@/lib/preferences";
-import { getRoleMeta } from "@/lib/rbac";
+import { getRoleMeta, parseUserRole } from "@/lib/rbac";
+import { authorizeCasePermissionServerFn } from "@/lib/case-permissions";
 import type { RetentionPolicy } from "@/lib/security";
 import {
-  appendVaultAuditEntry,
   caseVaultQueryOptions,
-  purgeRetainedMediaFromVault,
-  recordReviewDecisionInVault,
-  retainMediaInPrivateVault,
   retentionPolicyLabel,
-  saveForensicReportToVault,
-  updateRetentionPolicyInVault,
   type ReviewDecisionType,
 } from "@/lib/vault-storage";
 
@@ -117,6 +111,7 @@ function CaseDetailPage() {
 
   const vault = vaultQuery.data ?? {
     forensicReport: null,
+    legacyForensicReport: false,
     retention: {
       policy: "ZERO_RETENTION" as RetentionPolicy,
       legalHoldReason: "",
@@ -165,65 +160,32 @@ function CaseDetailPage() {
     }
   }
 
-  async function handleStatusChange(value: string) {
-    if (!CASE_STATUSES.includes(value as CaseStatus) || value === data?.record.status) return;
-    try {
-      await updateCase(caseId, { status: value as CaseStatus });
-      await refreshCaseAndVault();
-      toast.success("Case status updated.");
-    } catch {
-      toast.error("The status could not be updated.");
-    }
-  }
-
   async function handleSaveForensicReport(report: ForensicAnalysisReport) {
-    await saveForensicReportToVault({
-      userId: currentUser.id,
-      caseId,
-      report,
-      actorName: profile.display_name,
-      actorRole: ext.role,
+    void report;
+    await authorizeCasePermissionServerFn({
+      data: { caseId, permission: "analysis:run", purpose: "mutate" },
     });
-    if (data && (data.record.status === "OPEN" || data.record.status === "ANALYZING")) {
-      await updateCase(caseId, { status: "PENDING_REVIEW" });
-    }
-    await refreshCaseAndVault();
   }
 
   async function handleUpdateRetention(policy: RetentionPolicy, legalHoldReason?: string) {
-    await updateRetentionPolicyInVault({
-      userId: currentUser.id,
-      caseId,
-      policy,
-      legalHoldReason,
-      currentState: vault.retention,
-      actorName: profile.display_name,
-      actorRole: ext.role,
+    void policy;
+    void legalHoldReason;
+    await authorizeCasePermissionServerFn({
+      data: { caseId, permission: "retention:manage", purpose: "mutate" },
     });
-    await refreshCaseAndVault();
   }
 
   async function handleRetainFile(file: File) {
-    await retainMediaInPrivateVault({
-      userId: currentUser.id,
-      caseId,
-      file,
-      currentState: vault.retention,
-      actorName: profile.display_name,
-      actorRole: ext.role,
+    void file;
+    await authorizeCasePermissionServerFn({
+      data: { caseId, permission: "media:retain", purpose: "mutate" },
     });
-    await refreshCaseAndVault();
   }
 
   async function handlePurgeMedia() {
-    await purgeRetainedMediaFromVault({
-      userId: currentUser.id,
-      caseId,
-      currentState: vault.retention,
-      actorName: profile.display_name,
-      actorRole: ext.role,
+    await authorizeCasePermissionServerFn({
+      data: { caseId, permission: "media:delete", purpose: "mutate" },
     });
-    await refreshCaseAndVault();
   }
 
   async function handleSubmitReview(input: {
@@ -232,33 +194,13 @@ function CaseDetailPage() {
     reasonCode: string;
   }) {
     if (!data) return;
-    await recordReviewDecisionInVault({
-      userId: currentUser.id,
-      caseId,
-      decision: input.decision,
-      comment: input.comment,
-      reasonCode: input.reasonCode,
-      previousStatus: data.record.status,
-      reviewerName: profile.display_name,
-      reviewerRole: ext.role,
-      reportSha256: vault.forensicReport?.sha256 ?? null,
-    });
-    await refreshCaseAndVault();
-  }
-
-  async function handlePdfExported() {
-    await appendVaultAuditEntry(currentUser.id, caseId, {
-      action: "report.exported",
-      actorId: currentUser.id,
-      actorName: profile.display_name,
-      actorRole: ext.role,
-      summary: "Generated and downloaded branded PDF forensic report.",
-      metadata: {
-        confidence: vault.forensicReport?.overallConfidence ?? null,
-        decisionsCount: vault.decisions.length,
+    await authorizeCasePermissionServerFn({
+      data: {
+        caseId,
+        permission: input.decision === "FLAG" ? "review:flag" : "review:decide",
+        purpose: "mutate",
       },
     });
-    await refreshCaseAndVault();
   }
 
   const caseReference = formatCaseReference(data.record.id);
@@ -286,11 +228,6 @@ function CaseDetailPage() {
             <div className="mb-3 flex flex-wrap items-center gap-3">
               <p className="font-mono text-[10px] uppercase text-primary">Case record</p>
               <CaseStatusBadge status={data.record.status} />
-              {vault.forensicReport && (
-                <Badge variant="outline" className="border-primary/30 bg-primary/10 font-mono text-[10px] text-primary">
-                  Confidence: {vault.forensicReport.overallConfidence}%
-                </Badge>
-              )}
               {vault.decisions[0] && (
                 <Badge variant="outline" className="font-mono text-[10px]">
                   Disposition: {vault.decisions[0].decision}
@@ -307,7 +244,7 @@ function CaseDetailPage() {
               <Pencil aria-hidden="true" /> Edit details
             </Button>
             <Button type="button" onClick={() => setPdfOpen(true)}>
-              <FileText aria-hidden="true" /> Export PDF Report
+              <FileText aria-hidden="true" /> Export Case Summary
             </Button>
           </div>
         </div>
@@ -334,6 +271,7 @@ function CaseDetailPage() {
           <Suspense fallback={<TabSkeleton />}>
             <ForensicAnalyzerPanel
               savedReport={vault.forensicReport}
+              legacyReportNeedsReview={vault.legacyForensicReport}
               role={ext.role}
               language={ext.preferences.language}
               timezone={ext.preferences.timezone}
@@ -376,51 +314,55 @@ function CaseDetailPage() {
               <section aria-labelledby="activity-heading">
                 <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
                   <div>
-                    <p className="font-mono text-[10px] uppercase text-muted-foreground">Append-only audit trail</p>
+                    <p className="font-mono text-[10px] uppercase text-muted-foreground">Case & Vault Activity</p>
                     <h2 id="activity-heading" className="mt-1 text-lg font-semibold">
                       Case & Vault Activity
                     </h2>
                   </div>
-                  <div className="w-full sm:w-56">
-                    <Label className="sr-only" htmlFor="case-status">
-                      Case status
-                    </Label>
-                    <Select value={data.record.status} onValueChange={(value) => void handleStatusChange(value)}>
-                      <SelectTrigger id="case-status" aria-label="Case status">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CASE_STATUSES.map((status) => (
-                          <SelectItem key={status} value={status}>
-                            {caseStatusLabel(status)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  <div className="w-fit">
+                    <p className="sr-only">Case status</p>
+                    <CaseStatusBadge status={data.record.status} />
                   </div>
                 </div>
 
                 {/* Vault audit entries */}
                 {vault.auditTrail.length > 0 && (
                   <div className="mt-4">
-                    <p className="font-mono text-[10px] uppercase text-primary">Forensic, Retention & Review Events</p>
+                    <p className="font-mono text-[10px] uppercase text-chart-2">
+                      Legacy Storage Activity Snapshot · Unverified
+                    </p>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      These owner-editable JSON entries are not an authoritative or append-only audit history.
+                    </p>
                     <ol className="mt-2 divide-y divide-border rounded-lg border border-border bg-card px-4">
-                      {vault.auditTrail.map((entry) => (
-                        <li key={entry.id} className="flex gap-3.5 py-3.5">
-                          <Activity className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-sm font-medium">{entry.summary}</p>
-                              <time className="font-mono text-[10px] uppercase text-muted-foreground" dateTime={entry.createdAt}>
-                                {fmt(entry.createdAt)}
-                              </time>
+                      {vault.auditTrail.map((entry) => {
+                        const actorRole = parseUserRole(entry.actorRole);
+                        const actorRoleLabel =
+                          entry.actorRole === "SYSTEM"
+                            ? "System"
+                            : actorRole
+                              ? getRoleMeta(actorRole).label
+                              : "Unknown role (unverified)";
+                        return (
+                          <li key={entry.id} className="flex gap-3.5 py-3.5">
+                            <Activity className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-sm font-medium">{entry.summary}</p>
+                                <time
+                                  className="font-mono text-[10px] uppercase text-muted-foreground"
+                                  dateTime={entry.createdAt}
+                                >
+                                  {fmt(entry.createdAt)}
+                                </time>
+                              </div>
+                              <p className="mt-1 font-mono text-[10px] uppercase text-muted-foreground">
+                                {entry.action} · {entry.actorName} ({actorRoleLabel})
+                              </p>
                             </div>
-                            <p className="mt-1 font-mono text-[10px] uppercase text-muted-foreground">
-                              {entry.action} · {entry.actorName} ({getRoleMeta(entry.actorRole).label})
-                            </p>
-                          </div>
-                        </li>
-                      ))}
+                          </li>
+                        );
+                      })}
                     </ol>
                   </div>
                 )}
@@ -472,7 +414,9 @@ function CaseDetailPage() {
                   <div className="flex items-start gap-3">
                     <History className="mt-0.5 size-4 text-muted-foreground" aria-hidden="true" />
                     <div>
-                      <dt className="font-mono text-[10px] uppercase text-muted-foreground">Total audit entries</dt>
+                      <dt className="font-mono text-[10px] uppercase text-muted-foreground">
+                        Loaded event entries (includes unverified JSON)
+                      </dt>
                       <dd className="mt-1 text-sm tabular-nums">{data.activity.length + vault.auditTrail.length}</dd>
                     </div>
                   </div>
@@ -481,7 +425,7 @@ function CaseDetailPage() {
               <div className="flex items-start gap-3 border-l-2 border-primary/70 pl-4">
                 <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                 <p className="text-xs leading-5 text-muted-foreground">
-                  This record, its forensic manifest, and its activity history are isolated to the account that created it via Postgres RLS and private storage policies.
+                  The checked-in schema scopes case access by owner, but deployed Cloud policies have not been verified. Storage activity is owner-editable and not tamper-proof.
                 </p>
               </div>
             </aside>
@@ -547,7 +491,11 @@ function CaseDetailPage() {
               language: ext.preferences.language,
               timezone: ext.preferences.timezone,
             }}
-            onReportExported={handlePdfExported}
+            onBeforeExport={() =>
+              authorizeCasePermissionServerFn({
+                data: { caseId, permission: "report:export" },
+              }).then(() => undefined)
+            }
           />
         </Suspense>
       )}

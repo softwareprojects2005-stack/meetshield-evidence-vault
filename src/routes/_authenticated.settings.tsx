@@ -37,7 +37,7 @@ import {
   formatTimestamp,
   type SupportedLanguage,
 } from "@/lib/preferences";
-import { USER_ROLES, getRoleMeta, hasPermission, type Permission, type UserRole } from "@/lib/rbac";
+import { getRoleMeta, hasPermission, type Permission } from "@/lib/rbac";
 import { useTheme, type ThemeMode } from "@/lib/theme";
 
 const AvatarCropDialog = lazy(() =>
@@ -82,7 +82,6 @@ function AccountSettingsPage() {
 
   // Profile fields
   const [displayName, setDisplayName] = useState(profile.display_name);
-  const [role, setRole] = useState<UserRole>(initialExt.role);
   const [jobTitle, setJobTitle] = useState(initialExt.jobTitle);
   const [department, setDepartment] = useState(initialExt.department);
   const [organization, setOrganization] = useState(initialExt.organization);
@@ -109,7 +108,7 @@ function AccountSettingsPage() {
     setDisplayName(profile.display_name);
   }, [profile.display_name]);
 
-  const roleMeta = getRoleMeta(role);
+  const roleMeta = getRoleMeta(initialExt.role);
   const initials = displayName
     .split(/\s+/)
     .filter(Boolean)
@@ -127,7 +126,6 @@ function AccountSettingsPage() {
     try {
       const result = await saveExtendedProfile(currentUser.id, {
         displayName,
-        role,
         jobTitle,
         department,
         organization,
@@ -224,7 +222,7 @@ function AccountSettingsPage() {
           <p className="font-mono text-[10px] uppercase text-primary">Workspace / Account</p>
           <h1 className="mt-2 text-3xl font-semibold">Account settings</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Manage your investigator identity, RBAC role, localization preferences, and security credentials.
+            Manage your investigator profile, assigned workspace role, preferences, and security credentials.
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
@@ -273,7 +271,7 @@ function AccountSettingsPage() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-muted/50 p-1">
           <TabsTrigger value="edit" className="gap-2">
-            <UserRound className="size-3.5" aria-hidden="true" /> Profile & Role
+            <UserRound className="size-3.5" aria-hidden="true" /> Profile
           </TabsTrigger>
           <TabsTrigger value="preferences" className="gap-2">
             <Palette className="size-3.5" aria-hidden="true" /> Preferences
@@ -283,7 +281,7 @@ function AccountSettingsPage() {
           </TabsTrigger>
         </TabsList>
 
-        {/* Edit Profile & Role */}
+        {/* Edit Profile */}
         <TabsContent value="edit" className="space-y-6">
           <form
             className="grid gap-6 rounded-xl border border-border bg-card p-6 lg:grid-cols-2"
@@ -298,23 +296,6 @@ function AccountSettingsPage() {
                 required
                 onChange={(event) => setDisplayName(event.target.value)}
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="settings-role">Workspace Role (RBAC)</Label>
-              <Select value={role} onValueChange={(val) => setRole(val as UserRole)}>
-                <SelectTrigger id="settings-role">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {USER_ROLES.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {getRoleMeta(r).label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">{roleMeta.description}</p>
             </div>
 
             <div className="space-y-2">
@@ -477,14 +458,14 @@ function AccountSettingsPage() {
                   {
                     id: "notif-risk",
                     label: "High-risk forensic alerts",
-                    desc: "Immediate alert when confidence score drops below 60%.",
+                    desc: "Reserved for validated alerting; no automated risk decision is currently made.",
                     checked: notifHighRisk,
                     onChange: setNotifHighRisk,
                   },
                   {
                     id: "notif-retention",
                     label: "Retention expiry warnings",
-                    desc: "Warn before retained case media reaches auto-expiry.",
+                    desc: "Preference only; no scheduled deletion or expiry warning service is active.",
                     checked: notifRetention,
                     onChange: setNotifRetention,
                   },
@@ -590,15 +571,18 @@ function AccountSettingsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
               <div className="flex items-center gap-2">
                 <UserCheck className="size-4 text-primary" aria-hidden="true" />
-                <h3 className="text-sm font-semibold">Active Role Permissions ({roleMeta.label})</h3>
+                <h3 className="text-sm font-semibold">Assigned Role: {roleMeta.label}</h3>
               </div>
               <Badge variant="outline" className={roleMeta.badgeClass}>
-                RBAC Enforced
+                Administrator managed
               </Badge>
             </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Workspace roles are assigned by an administrator and cannot be changed from profile settings.
+            </p>
             <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
               {PERMISSION_LABELS.map((perm) => {
-                const granted = hasPermission(role, perm.key);
+                const granted = hasPermission(initialExt.role, perm.key);
                 return (
                   <li
                     key={perm.key}

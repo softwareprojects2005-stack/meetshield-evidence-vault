@@ -1,6 +1,6 @@
 import type { CaseRecord } from "@/lib/meetshield-data";
 import { formatTimestamp, type SupportedLanguage } from "@/lib/preferences";
-import { getRoleMeta, type UserRole } from "@/lib/rbac";
+import { getRoleMeta, parseUserRole, type UserRole } from "@/lib/rbac";
 import { retentionPolicyLabel, type CaseVaultBundle } from "@/lib/vault-storage";
 
 export type PdfReportInput = {
@@ -49,12 +49,12 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(17);
-  doc.text("MEETSHIELD EVIDENCE VAULT", margin, 36);
+  doc.text("MEETSHIELD CASE SUMMARY", margin, 36);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(148, 226, 213);
-  doc.text("FORENSIC INVESTIGATION & CHAIN-OF-CUSTODY DOSSIER", margin, 54);
+  doc.text("EXPLORATORY MEASUREMENTS & CASE DATA SNAPSHOT", margin, 54);
 
   doc.setTextColor(203, 213, 225);
   doc.setFontSize(9);
@@ -107,32 +107,62 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
     drawKeyValue("Organization", input.investigator.organization);
   }
   drawKeyValue("Reporting Timezone", input.investigator.timezone);
+  drawKeyValue(
+    "Record integrity",
+    "This client-generated PDF is a snapshot, not a chain-of-custody record. Workflow JSON stored in Supabase Storage can be edited by the case owner and is not tamper-evident.",
+  );
   y += 8;
 
   // 2. Forensic Analysis Summary
-  drawSectionTitle("2. Browser-Native Forensic Summary");
+  drawSectionTitle("2. On-Device Signal Measurements");
   const report = input.vault.forensicReport;
   if (report) {
     drawKeyValue("Report ID", report.reportId);
+    drawKeyValue("Analysis outcome", report.interpretation.outcome);
     drawKeyValue("Media File", `${report.fileName} (${(report.fileSizeBytes / 1024).toFixed(1)} KB · ${report.mimeType})`);
     drawKeyValue("Media SHA-256", report.sha256);
-    drawKeyValue("Authenticity Score", `${report.overallConfidence}% (${report.riskLevel})`);
-    drawKeyValue("Verdict Summary", report.verdictSummary);
+    drawKeyValue("Structural file check", `${report.scanResult.status} (not malware-scanned)`);
+    drawKeyValue("Technical quality status", `${report.quality.status} (${report.quality.rulesVersion})`);
+    for (const finding of report.quality.findings) {
+      drawKeyValue(`Quality ${finding.severity.toLowerCase()}`, finding.message);
+    }
+    drawKeyValue("Average video luminance", `${report.measurements.averageLuminance} / 255`);
+    drawKeyValue("Average frame edge difference", `${report.measurements.averageFrameEdgeDifference}`);
     drawKeyValue(
-      "Quality Gate",
-      `${report.qualityGate.passed ? "PASS" : "WARN"} · Luminance ${report.qualityGate.luminanceScore}/100 · Sharpness ${report.qualityGate.sharpnessScore}/100 · Audio SNR ${report.qualityGate.audioSnrDb} dB`,
+      "Mean sampled frame-to-frame pixel change",
+      report.quality.video.averageSampledMotion === null
+        ? "Unavailable"
+        : `${(report.quality.video.averageSampledMotion * 100).toFixed(2)}% normalized luminance change`,
     );
     drawKeyValue(
-      "AV-Sync Analysis",
-      `${report.avSync.status} · Offset ${report.avSync.estimatedLagMs} ms · Correlation ${report.avSync.correlation} · Score ${report.avSync.score}%`,
+      "Sampled audio RMS range",
+      report.measurements.sampledAudioDynamicRangeDb === null
+        ? "Unavailable"
+        : `Approximately ${report.measurements.sampledAudioDynamicRangeDb} dB`,
     );
     drawKeyValue(
-      "rPPG Pulse Coherence",
-      `${report.rppg.status} · Coherence ${report.rppg.coherenceScore}% · Est. ${report.rppg.pulseBpm} BPM · SNR ${report.rppg.snrDb} dB`,
+      "Normalized-window activity correlation (not AV sync)",
+      report.measurements.activityCorrelation === null
+        ? "Unavailable"
+        : `${report.measurements.activityCorrelation}`,
     );
+    drawKeyValue("AV synchronization", `Unavailable: ${report.interpretation.audioVideoSynchronization.reason}`);
+    drawKeyValue("rPPG", `Unavailable: ${report.interpretation.rPPG.reason}`);
+    drawKeyValue(
+      "Interpretation limits",
+      report.interpretation.limitations.join(" "),
+    );
+    drawKeyValue("Timestamp mapping", report.sampling.videoTimestampBasis);
+    drawKeyValue("Audio timestamp mapping", report.sampling.audioTimestampBasis);
+    drawKeyValue("Correlation sampling basis", report.sampling.activityCorrelationBasis);
     drawKeyValue("Engine", `${report.engineVersion} (${report.processingMode})`);
   } else {
-    drawKeyValue("Forensic Scan", "No browser-native forensic scan has been saved for this case yet.");
+    drawKeyValue(
+      "Signal Sampling",
+      input.vault.legacyForensicReport
+        ? "A legacy report was omitted because its authenticity metrics are unsupported. Re-run the current sampler."
+        : "No current on-device signal sample has been saved for this case yet.",
+    );
   }
   y += 8;
 
@@ -145,11 +175,10 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
     doc.setTextColor(51, 65, 85);
-    doc.text("TIME", margin + 6, y + 2);
-    doc.text("SEVERITY", margin + 56, y + 2);
-    doc.text("CONF.", margin + 118, y + 2);
-    doc.text("AV LAG", margin + 162, y + 2);
-    doc.text("OBSERVATION", margin + 216, y + 2);
+    doc.text("VIDEO / AUDIO TIME", margin + 6, y + 2);
+    doc.text("AUDIO", margin + 104, y + 2);
+    doc.text("FRAME", margin + 142, y + 2);
+    doc.text("OBSERVATION", margin + 178, y + 2);
     y += 16;
 
     doc.setFont("helvetica", "normal");
@@ -157,21 +186,26 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
       ensureSpace(18);
       doc.setTextColor(15, 23, 42);
       doc.text(`${evt.timestampSec}s`, margin + 6, y);
-      doc.text(evt.severity, margin + 56, y);
-      doc.text(`${evt.confidence}%`, margin + 118, y);
-      doc.text(`${evt.avLagMs}ms`, margin + 162, y);
-      const obsLines = doc.splitTextToSize(`${evt.label}: ${evt.detail}`, contentWidth - 220);
-      doc.text(obsLines, margin + 216, y);
+      const sourceTimes = `V ${evt.timestampSec}s / A ${evt.audioTimestampSec === null ? "N/A" : `${evt.audioTimestampSec}s`}`;
+      doc.text(sourceTimes, margin + 6, y);
+      doc.text(evt.audioEnergy === null ? "N/A" : `${evt.audioEnergy}/100`, margin + 104, y);
+      doc.text(evt.frameChange === null ? "N/A" : `${evt.frameChange}/100`, margin + 142, y);
+      const obsLines = doc.splitTextToSize(`${evt.label}: ${evt.detail}`, contentWidth - 180);
+      doc.text(obsLines, margin + 178, y);
       y += Math.max(14, obsLines.length * 11) + 2;
     }
     y += 8;
   }
 
   // 4. Media Retention & Custody Controls
-  drawSectionTitle("4. Media Retention & Custody Posture");
+  drawSectionTitle("4. Media Retention Metadata Snapshot");
   const ret = input.vault.retention;
   drawKeyValue("Retention Policy", retentionPolicyLabel(ret.policy));
-  drawKeyValue("Auto-Expiry", ret.expiresAt ? fmtTime(ret.expiresAt) : "Not scheduled (Zero-Retention or Legal Hold)");
+  drawKeyValue(
+    "Recorded expiry deadline",
+    ret.expiresAt ? fmtTime(ret.expiresAt) : "No deadline recorded",
+  );
+  drawKeyValue("Expiry enforcement", "No scheduled server-side expiry is configured or verified.");
   if (ret.legalHoldReason) {
     drawKeyValue("Legal Hold Reason", ret.legalHoldReason);
   }
@@ -187,10 +221,11 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
   y += 8;
 
   // 5. Review Decisions
-  drawSectionTitle("5. Human Review Decisions & Dispositions");
+  drawSectionTitle("5. Stored Review Decision Snapshot (Unverified)");
   if (input.vault.decisions.length > 0) {
     for (const dec of input.vault.decisions.slice(0, 8)) {
       ensureSpace(44);
+      const reviewerRole = parseUserRole(dec.reviewerRole);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(15, 23, 42);
       doc.text(
@@ -202,7 +237,7 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
       doc.setFont("helvetica", "normal");
       doc.setTextColor(71, 85, 105);
       doc.text(
-        `Reviewer: ${dec.reviewerName} (${getRoleMeta(dec.reviewerRole).label}) · ${fmtTime(dec.createdAt)}`,
+        `Reviewer: ${dec.reviewerName} (${reviewerRole ? getRoleMeta(reviewerRole).label : "Unknown role (unverified)"}) · ${fmtTime(dec.createdAt)}`,
         margin,
         y,
       );
@@ -215,19 +250,26 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
       }
     }
   } else {
-    drawKeyValue("Review Decisions", "No formal review disposition recorded yet.");
+    drawKeyValue("Review Decisions", "No entries in the current unverified Storage snapshot.");
   }
   y += 8;
 
   // 6. Audit Log Trail
-  drawSectionTitle("6. Append-Only Vault Audit Log (Recent)");
+  drawSectionTitle("6. Stored Activity Snapshot (Unverified)");
   if (input.vault.auditTrail.length > 0) {
     for (const entry of input.vault.auditTrail.slice(0, 12)) {
       ensureSpace(26);
+      const actorRole = parseUserRole(entry.actorRole);
+      const actorRoleLabel =
+        entry.actorRole === "SYSTEM"
+          ? "System"
+          : actorRole
+            ? getRoleMeta(actorRole).label
+            : "Unknown role (unverified)";
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8.5);
       doc.setTextColor(51, 65, 85);
-      doc.text(`${fmtTime(entry.createdAt)} · ${entry.action} · ${entry.actorName}`, margin, y);
+      doc.text(`${fmtTime(entry.createdAt)} · ${entry.action} · ${entry.actorName} (${actorRoleLabel})`, margin, y);
       y += 11;
       doc.setFont("helvetica", "normal");
       doc.setTextColor(15, 23, 42);
@@ -236,7 +278,10 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
       y += lines.length * 11 + 4;
     }
   } else {
-    drawKeyValue("Vault Audit Log", "Case creation and status changes are tracked in Postgres case_audit_events.");
+    drawKeyValue(
+      "Activity records",
+      "Case create/update events are stored separately in Postgres case_audit_events. Deployed Cloud policies were not verified.",
+    );
   }
 
   // Footer on every page
@@ -249,7 +294,7 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      "MeetShield Zero-Egress Forensics · Human judgment remains authoritative · Tamper-evident audit record",
+      "Exploratory measurements only · Human judgment remains authoritative · No chain-of-custody guarantee",
       margin,
       pageHeight - 22,
     );
@@ -257,6 +302,6 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
   }
 
   const blob = doc.output("blob");
-  const fileName = `MeetShield-${input.caseReference}-Forensic-Report.pdf`;
+  const fileName = `MeetShield-${input.caseReference}-Case-Summary.pdf`;
   return { blob, fileName };
 }

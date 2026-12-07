@@ -148,7 +148,7 @@ export async function createCase(input: { title: string; sourceContext: string }
 
 export async function updateCase(
   caseId: string,
-  changes: Partial<Pick<CaseRecord, "title" | "source_context" | "status">>,
+  changes: Partial<Pick<CaseRecord, "title" | "source_context">>,
 ) {
   enforceRateLimit(`case:update:${caseId}`, 40, 60_000);
   const { data, error } = await supabase
@@ -187,9 +187,7 @@ export async function updateAvatarPath(userId: string, avatarPath: string | null
 
 export async function saveExtendedProfile(
   userId: string,
-  input: {
-    displayName: string;
-  } & Omit<ExtendedProfileMetadata, "badgeId">,
+  input: { displayName: string } & Omit<ExtendedProfileMetadata, "badgeId" | "role">,
 ) {
   enforceRateLimit(`profile:save:${userId}`, 20, 60_000);
   const parsed = ProfileSettingsSchema.parse(input);
@@ -204,7 +202,6 @@ export async function saveExtendedProfile(
     supabase.auth.updateUser({
       data: {
         display_name: parsed.displayName,
-        role: parsed.role,
         jobTitle: parsed.jobTitle,
         department: parsed.department,
         organization: parsed.organization,

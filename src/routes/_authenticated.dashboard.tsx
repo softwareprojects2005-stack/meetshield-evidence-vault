@@ -60,7 +60,7 @@ function DashboardPage() {
           </div>
           <h1 className="mt-2 text-3xl font-semibold">Welcome back, {profile.display_name}</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Zero-egress browser forensics, private retention governance, and accountable case dispositions.
+            On-device signal sampling, case retention controls, and human review decisions.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -148,7 +148,7 @@ function DashboardPage() {
             </div>
             <h3 className="mt-4 text-base font-semibold">No case files yet</h3>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Create your first case file to launch browser-native forensic scans and export PDF evidence reports.
+              Create your first case file to record exploratory media measurements and export a PDF case report.
             </p>
             <Button asChild variant="outline" className="mt-5">
               <Link to="/cases">
@@ -165,9 +165,9 @@ function DashboardPage() {
             <Cpu className="size-4" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-sm font-medium">Browser-native forensics</h2>
+            <h2 className="text-sm font-medium">On-device signal sampling</h2>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Quality gate, AV-sync, and rPPG analysis execute locally inside your browser session.
+              Exploratory audio and pixel measurements run locally and do not determine authenticity.
             </p>
           </div>
         </div>

@@ -32,15 +32,18 @@ describe("Theme toggling, hero console preview, and splash screen", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(!initialHasDark);
   });
 
-  it("switches landing preview tabs between forensics, retention, and review disposition", () => {
+  it("shows exploratory measurements and switches retention and review tabs", () => {
     render(<HeroConsolePreview />);
-    expect(screen.getByText(/94.2%/i)).toBeInTheDocument();
+    expect(screen.getByText(/Mean luminance/i)).toBeInTheDocument();
+    expect(screen.getByText(/No authenticity verdict/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Confidence/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /Retention vault/i }));
-    expect(screen.getByText(/30-Day Private Vault Retention/i)).toBeInTheDocument();
+    expect(screen.getByText(/Legacy 30-Day Deadline \(not scheduled\)/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /Review decision/i }));
-    expect(screen.getByText(/Disposition: Approved/i)).toBeInTheDocument();
+    expect(screen.getByText(/Example disposition \(unverified\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Decision submissions are unavailable/i)).toBeInTheDocument();
   });
 
   it("unmounts splash promptly without artificial delay once ready", () => {

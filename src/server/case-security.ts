@@ -11,10 +11,11 @@ const AuditCheckSchema = z.object({
 });
 
 /**
- * Authenticated, rate-limited server function that verifies case ownership
- * and returns authoritative case + audit counts directly from Supabase.
+ * Authenticated, rate-limited server function that checks case ownership and
+ * returns case metadata plus a count of the corresponding database events.
+ * This does not verify audit integrity or the legacy Storage activity snapshot.
  */
-export const verifyCaseIntegrityServerFn = createServerFn({ method: "POST" })
+export const getCaseAuditSummaryServerFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => AuditCheckSchema.parse(data))
   .handler(async ({ data, context }) => {
@@ -31,7 +32,7 @@ export const verifyCaseIntegrityServerFn = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (caseError) {
-      throw new Error("Unable to verify case integrity.");
+      throw new Error("Unable to load case activity summary.");
     }
     if (!caseRow) {
       throw new Error("Case not found or access denied.");
@@ -43,11 +44,11 @@ export const verifyCaseIntegrityServerFn = createServerFn({ method: "POST" })
       .eq("case_id", data.caseId);
 
     if (countError) {
-      throw new Error("Unable to verify audit log count.");
+      throw new Error("Unable to load the case event count.");
     }
 
     return {
-      verified: true,
+      caseAccessConfirmed: true,
       caseId: caseRow.id,
       status: caseRow.status,
       auditEventCount: count ?? 0,

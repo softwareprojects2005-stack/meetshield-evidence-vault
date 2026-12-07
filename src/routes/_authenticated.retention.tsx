@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, HardDrive, Lock, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -6,25 +6,26 @@ import { toast } from "sonner";
 import { CaseStatusBadge } from "@/components/CaseStatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { caseListQueryOptions, formatCaseReference, profileQueryOptions } from "@/lib/meetshield-data";
+import { caseListQueryOptions, formatCaseReference } from "@/lib/meetshield-data";
 import { extractExtendedProfile, formatTimestamp } from "@/lib/preferences";
 import { hasPermission } from "@/lib/rbac";
+import { authorizeCasePermissionServerFn } from "@/lib/case-permissions";
+import {
+  RELATIONAL_WORKFLOW_WRITES_AVAILABLE,
+  WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE,
+} from "@/lib/workflow-persistence";
 import {
   loadWorkspaceVaultInventory,
-  purgeRetainedMediaFromVault,
   retentionPolicyLabel,
   type VaultCaseSummary,
 } from "@/lib/vault-storage";
-
-const WORKSPACE_QUOTA_BYTES = 500 * 1024 * 1024; // 500 MB workspace vault allocation
 
 export const Route = createFileRoute("/_authenticated/retention")({
   head: () => ({
     meta: [
       { title: "Retention & storage vault | MeetShield" },
-      { name: "description", content: "Manage media retention policies, auto-expiry, and private storage usage." },
+      { name: "description", content: "Review legacy retention metadata and private storage usage." },
     ],
   }),
   loader: ({ context }) =>
@@ -36,11 +37,9 @@ export const Route = createFileRoute("/_authenticated/retention")({
 
 function RetentionConsolePage() {
   const { currentUser } = Route.useRouteContext();
-  const queryClient = useQueryClient();
   const { data: casePage } = useSuspenseQuery(
     caseListQueryOptions(currentUser.id, { page: 0, search: "", status: "ALL" }),
   );
-  const { data: profile } = useSuspenseQuery(profileQueryOptions(currentUser.id));
   const ext = extractExtendedProfile(currentUser);
   const canDelete = hasPermission(ext.role, "media:delete");
 
@@ -53,25 +52,22 @@ function RetentionConsolePage() {
   const totalBytes = rows.reduce((sum, item) => sum + item.retention.retainedMediaBytes, 0);
   const retainedCount = rows.filter((item) => Boolean(item.retention.retainedMediaPath)).length;
   const legalHoldCount = rows.filter((item) => item.retention.policy === "LEGAL_HOLD").length;
-  const quotaPct = Math.min(100, Math.round((totalBytes / WORKSPACE_QUOTA_BYTES) * 100));
 
   async function handleQuickPurge(item: VaultCaseSummary) {
+    if (!RELATIONAL_WORKFLOW_WRITES_AVAILABLE) {
+      toast.error(WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE);
+      return;
+    }
     if (!canDelete) {
       toast.error("Only Admin or Lead Investigator roles can purge retained media.");
       return;
     }
     try {
-      await purgeRetainedMediaFromVault({
-        userId: currentUser.id,
-        caseId: item.caseId,
-        currentState: item.retention,
-        actorName: profile.display_name,
-        actorRole: ext.role,
+      await authorizeCasePermissionServerFn({
+        data: { caseId: item.caseId, permission: "media:delete", purpose: "mutate" },
       });
-      await queryClient.invalidateQueries({ queryKey: ["meetshield"] });
-      toast.success(`Purged retained media from ${formatCaseReference(item.caseId)}.`);
-    } catch {
-      toast.error("Could not purge retained media.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not purge retained media.");
     }
   }
 
@@ -80,9 +76,9 @@ function RetentionConsolePage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="font-mono text-[10px] uppercase text-primary">Governance / Storage & Retention</p>
-          <h1 className="mt-2 text-3xl font-semibold">Media Retention & Vault Console</h1>
+          <h1 className="mt-2 text-3xl font-semibold">Media Retention Snapshot</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Monitor case-owner-scoped evidence storage, auto-expiry schedules, Legal Holds, and virus-scan readiness across your workspace.
+            Review legacy retention metadata. Storage writes are disabled until relational, role-enforcing Cloud persistence is available; expiry is not scheduled.
           </p>
         </div>
         <Button asChild variant="outline">
@@ -92,32 +88,35 @@ function RetentionConsolePage() {
         </Button>
       </div>
 
+      <p className="rounded-md border border-chart-2/35 bg-chart-2/10 p-4 text-sm leading-6" role="status">
+        {WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE}
+      </p>
+
       {/* Storage Quota & Summary */}
       <section className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-border bg-card p-5">
-          <p className="font-mono text-[10px] uppercase text-muted-foreground">Private Vault Usage</p>
+          <p className="font-mono text-[10px] uppercase text-muted-foreground">Referenced Media Size (unverified)</p>
           <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">
             {(totalBytes / (1024 * 1024)).toFixed(2)} MB
           </p>
-          <Progress value={quotaPct} className="mt-3" aria-label="Vault storage usage" />
-          <p className="mt-2 font-mono text-[10px] text-muted-foreground">
-            {quotaPct}% of 500 MB workspace allocation
+          <p className="mt-3 text-xs text-muted-foreground">
+            Sum of legacy manifest sizes; not a measurement of actual bucket usage.
           </p>
         </div>
 
         <div className="rounded-xl border border-border bg-card p-5">
-          <p className="font-mono text-[10px] uppercase text-muted-foreground">Retained Media Artifacts</p>
+          <p className="font-mono text-[10px] uppercase text-muted-foreground">Legacy Media References</p>
           <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">{retainedCount}</p>
           <p className="mt-3 text-xs text-muted-foreground">
-            Zero-egress default: only explicitly retained files enter cloud storage.
+            Counts come from owner-editable Storage metadata and are not independently verified.
           </p>
         </div>
 
         <div className="rounded-xl border border-border bg-card p-5">
-          <p className="font-mono text-[10px] uppercase text-muted-foreground">Active Legal Holds</p>
+          <p className="font-mono text-[10px] uppercase text-muted-foreground">Legacy Legal Hold Labels</p>
           <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">{legalHoldCount}</p>
           <p className="mt-3 text-xs text-muted-foreground">
-            Auto-expiry is suspended on cases marked under Legal Hold.
+            Legacy expiry deadlines are informational only; no scheduled deletion is active.
           </p>
         </div>
       </section>
@@ -130,7 +129,7 @@ function RetentionConsolePage() {
             <h2 className="text-base font-semibold">Case Retention Inventory</h2>
           </div>
           <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase text-chart-1">
-            <Lock className="size-3" aria-hidden="true" /> RLS Isolated
+            <Lock className="size-3" aria-hidden="true" /> Owner scope configured; Cloud unverified
           </span>
         </div>
 
@@ -175,13 +174,13 @@ function RetentionConsolePage() {
                   {item.retention.retainedMediaPath ? (
                     <>
                       <Badge variant="outline" className="border-chart-1/35 bg-chart-1/10 font-mono text-[10px] text-chart-1">
-                        {(item.retention.retainedMediaBytes / 1024).toFixed(1)} KB · {item.retention.scanStatus}
+                        {(item.retention.retainedMediaBytes / 1024).toFixed(1)} KB · legacy status
                       </Badge>
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        disabled={!canDelete}
+                        disabled={!canDelete || !RELATIONAL_WORKFLOW_WRITES_AVAILABLE}
                         onClick={() => void handleQuickPurge(item)}
                       >
                         <Trash2 className="size-3.5 text-destructive" aria-hidden="true" />
@@ -190,7 +189,7 @@ function RetentionConsolePage() {
                     </>
                   ) : (
                     <Badge variant="outline" className="font-mono text-[10px] text-muted-foreground">
-                      On-device only
+                      No reference in snapshot
                     </Badge>
                   )}
                   <Button asChild variant="outline" size="sm">

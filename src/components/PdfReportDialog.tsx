@@ -24,7 +24,7 @@ export function PdfReportDialog({
   caseReference,
   vault,
   investigator,
-  onReportExported,
+  onBeforeExport,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -40,13 +40,14 @@ export function PdfReportDialog({
     language: SupportedLanguage;
     timezone: string;
   };
-  onReportExported: () => Promise<void>;
+  onBeforeExport: () => Promise<void>;
 }) {
   const [generating, setGenerating] = useState(false);
 
   async function handleDownloadPdf() {
     setGenerating(true);
     try {
+      await onBeforeExport();
       const { blob, fileName } = await generateForensicPdfBlob({
         caseRecord,
         caseReference,
@@ -63,7 +64,6 @@ export function PdfReportDialog({
       anchor.remove();
       URL.revokeObjectURL(url);
 
-      await onReportExported();
       toast.success(`Downloaded ${fileName}`);
       onOpenChange(false);
     } catch (err) {
@@ -77,13 +77,13 @@ export function PdfReportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[560px]">
         <DialogHeader>
-          <p className="font-mono text-[10px] uppercase text-primary">Evidentiary export</p>
+          <p className="font-mono text-[10px] uppercase text-primary">Case summary export</p>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="size-5 text-primary" aria-hidden="true" />
-            Forensic PDF Report Preview
+            Case Summary PDF Preview
           </DialogTitle>
           <DialogDescription>
-            Generates a branded, multi-section PDF dossier containing forensic metrics, evidence timeline, retention custody, and decision history.
+            Generates a client-side PDF with exploratory measurements and an unverified snapshot of legacy Storage records.
           </DialogDescription>
         </DialogHeader>
 
@@ -100,11 +100,13 @@ export function PdfReportDialog({
               </p>
             </div>
             <div>
-              <p className="font-mono text-[10px] uppercase text-muted-foreground">Forensic scan</p>
+              <p className="font-mono text-[10px] uppercase text-muted-foreground">Signal sample</p>
               <p className="mt-0.5 font-medium">
                 {vault.forensicReport
-                  ? `${vault.forensicReport.overallConfidence}% (${vault.forensicReport.riskLevel})`
-                  : "Not run yet"}
+                  ? "Exploratory Storage snapshot (unverified)"
+                  : vault.legacyForensicReport
+                    ? "Legacy report requires re-analysis"
+                    : "Not run yet"}
               </p>
             </div>
             <div>
@@ -113,7 +115,7 @@ export function PdfReportDialog({
             </div>
             <div>
               <p className="font-mono text-[10px] uppercase text-muted-foreground">Review decisions</p>
-              <p className="mt-0.5 font-medium">{vault.decisions.length} recorded</p>
+              <p className="mt-0.5 font-medium">{vault.decisions.length} in unverified snapshot</p>
             </div>
           </div>
           <p className="border-t border-border pt-2 font-mono text-[10px] text-muted-foreground">
@@ -127,7 +129,9 @@ export function PdfReportDialog({
 
         <div className="flex items-start gap-2.5 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-chart-1" aria-hidden="true" />
-          <span>Exporting logs a tamper-evident &ldquo;report.exported&rdquo; entry in the case audit trail.</span>
+          <span>
+            Exporting is not recorded in the server audit table. Legacy review and retention JSON is owner-editable and is not an authoritative record.
+          </span>
         </div>
 
         <DialogFooter>
@@ -136,7 +140,7 @@ export function PdfReportDialog({
           </Button>
           <Button type="button" disabled={generating} onClick={() => void handleDownloadPdf()}>
             {generating ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
-            Download PDF Report
+            Download Case Summary PDF
           </Button>
         </DialogFooter>
       </DialogContent>

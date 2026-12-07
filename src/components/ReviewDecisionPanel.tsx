@@ -17,22 +17,29 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatTimestamp, type SupportedLanguage } from "@/lib/preferences";
-import { getRoleMeta, hasPermission, type UserRole } from "@/lib/rbac";
-import type { ReviewDecisionRecord, ReviewDecisionType } from "@/lib/vault-storage";
+import { getRoleMeta, hasPermission, parseUserRole, type UserRole } from "@/lib/rbac";
+import {
+  RELATIONAL_WORKFLOW_WRITES_AVAILABLE,
+  WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE,
+} from "@/lib/workflow-persistence";
+import {
+  type ReviewDecisionRecord,
+  type ReviewDecisionType,
+} from "@/lib/vault-storage";
 
 const DECISION_META: Record<
   ReviewDecisionType,
   { label: string; description: string; badgeClass: string; icon: typeof CheckCircle2 }
 > = {
   APPROVE: {
-    label: "Approve (Authentic / Cleared)",
-    description: "Closes the case as verified authentic based on forensic signals and context.",
+    label: "Approve case",
+    description: "Closes the case with an approved reviewer disposition. This does not establish media authenticity.",
     badgeClass: "border-chart-1/35 bg-chart-1/10 text-chart-1",
     icon: CheckCircle2,
   },
   REJECT: {
-    label: "Reject (Manipulated / Deepfake)",
-    description: "Closes the case as confirmed synthetic or manipulated media.",
+    label: "Reject case",
+    description: "Closes the case with a rejected reviewer disposition. This does not establish that media is synthetic or manipulated.",
     badgeClass: "border-destructive/35 bg-destructive/10 text-destructive",
     icon: XCircle,
   },
@@ -51,11 +58,10 @@ const DECISION_META: Record<
 };
 
 const REASON_CODES = [
-  "FORENSIC_SIGNAL_ALIGNMENT",
-  "AV_SYNC_DESYNC_DETECTED",
-  "RPPG_PULSE_ANOMALY",
-  "QUALITY_GATE_INSUFFICIENT",
-  "EXECUTIVE_IMPERSONATION_RISK",
+  "REVIEWER_ASSESSMENT",
+  "MEDIA_QUALITY_CONCERN",
+  "CONTEXT_MISMATCH",
+  "IDENTITY_CONCERN",
   "COMPLIANCE_ESCALATION",
 ] as const;
 
@@ -86,6 +92,10 @@ export function ReviewDecisionPanel({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!RELATIONAL_WORKFLOW_WRITES_AVAILABLE) {
+      toast.error(WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE);
+      return;
+    }
     if (decision !== "FLAG" && !canDecide) {
       toast.error("Analysts may Flag cases; Approve, Reject, and Escalate require Reviewer, Lead Investigator, or Admin role.");
       return;
@@ -124,7 +134,8 @@ export function ReviewDecisionPanel({
           {(["APPROVE", "REJECT", "FLAG", "ESCALATE"] as const).map((option) => {
             const meta = DECISION_META[option];
             const Icon = meta.icon;
-            const allowed = option === "FLAG" ? canFlag : canDecide;
+            const allowed =
+              RELATIONAL_WORKFLOW_WRITES_AVAILABLE && (option === "FLAG" ? canFlag : canDecide);
             const selected = decision === option;
             return (
               <button
@@ -149,18 +160,31 @@ export function ReviewDecisionPanel({
           {DECISION_META[decision].description}
         </p>
 
+        {!RELATIONAL_WORKFLOW_WRITES_AVAILABLE && (
+          <p
+            className="rounded-md border border-chart-2/35 bg-chart-2/10 p-3 text-xs leading-5 text-foreground"
+            role="status"
+          >
+            {WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE} Existing decision records are an unverified, owner-editable Storage snapshot.
+          </p>
+        )}
+
         {!canDecide && (
           <div className="flex items-start gap-2 rounded-md border border-chart-2/35 bg-chart-2/10 p-3 text-xs text-foreground">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-chart-2" aria-hidden="true" />
             <span>
-              Your current role ({getRoleMeta(role).label}) can Flag cases for secondary inspection. Switch role in Account settings or contact a Reviewer to finalize Approve/Reject/Escalate.
+              Your current role ({getRoleMeta(role).label}) can Flag cases for secondary inspection. Contact a workspace administrator to request an authorized role change.
             </span>
           </div>
         )}
 
         <div className="space-y-2">
           <Label htmlFor="review-reason-code">Disposition reason code</Label>
-          <Select value={reasonCode} onValueChange={setReasonCode}>
+          <Select
+            value={reasonCode}
+            onValueChange={setReasonCode}
+            disabled={!RELATIONAL_WORKFLOW_WRITES_AVAILABLE}
+          >
             <SelectTrigger id="review-reason-code">
               <SelectValue />
             </SelectTrigger>
@@ -184,11 +208,16 @@ export function ReviewDecisionPanel({
             maxLength={2000}
             value={comment}
             onChange={(event) => setComment(event.target.value)}
-            placeholder="Document forensic observations, signal metrics, and rationale for this disposition..."
+            disabled={!RELATIONAL_WORKFLOW_WRITES_AVAILABLE}
+            placeholder="Document reviewer observations and the rationale for this disposition..."
           />
         </div>
 
-        <Button type="submit" className="w-full" disabled={submitting}>
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={submitting || !RELATIONAL_WORKFLOW_WRITES_AVAILABLE}
+        >
           {submitting && <LoaderCircle className="animate-spin" aria-hidden="true" />}
           Submit {decision} disposition
         </Button>
@@ -199,14 +228,19 @@ export function ReviewDecisionPanel({
         <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-2">
             <History className="size-4 text-primary" aria-hidden="true" />
-            <h2 className="text-base font-semibold">Decision History ({decisions.length})</h2>
+            <h2 className="text-base font-semibold">Stored Decision Snapshot ({decisions.length})</h2>
           </div>
         </div>
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">
+          These legacy Storage records are editable by the case owner and are not an authoritative or append-only review history.
+        </p>
 
         {decisions.length > 0 ? (
           <ol className="divide-y divide-border">
             {decisions.map((item) => {
               const meta = DECISION_META[item.decision];
+              if (!meta) return null;
+              const reviewerRole = parseUserRole(item.reviewerRole);
               return (
                 <li key={item.id} className="space-y-2 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -226,7 +260,8 @@ export function ReviewDecisionPanel({
                     </p>
                   )}
                   <p className="font-mono text-[10px] uppercase text-muted-foreground">
-                    Reviewer: {item.reviewerName} ({getRoleMeta(item.reviewerRole).label})
+                    Reviewer: {item.reviewerName} (
+                    {reviewerRole ? getRoleMeta(reviewerRole).label : "Unknown role (unverified)"})
                     {item.reportSha256 ? ` · SHA ${item.reportSha256.slice(0, 10)}…` : ""}
                   </p>
                 </li>
@@ -235,9 +270,9 @@ export function ReviewDecisionPanel({
           </ol>
         ) : (
           <div className="py-12 text-center">
-            <p className="text-sm font-medium">No dispositions recorded</p>
+            <p className="text-sm font-medium">No entries in the current snapshot</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Submit an Approve, Reject, Flag, or Escalate decision to establish an accountable review trail.
+              Review decision submission is disabled until trusted relational persistence is configured.
             </p>
           </div>
         )}

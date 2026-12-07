@@ -84,10 +84,14 @@ const ROLE_META: Record<
 };
 
 export function normalizeUserRole(value: unknown): UserRole {
-  if (typeof value === "string" && (USER_ROLES as readonly string[]).includes(value)) {
-    return value as UserRole;
+  return parseUserRole(value) ?? "ANALYST";
+}
+
+export function parseUserRole(value: unknown): UserRole | null {
+  if (typeof value !== "string" || !(USER_ROLES as readonly string[]).includes(value)) {
+    return null;
   }
-  return "LEAD_INVESTIGATOR";
+  return value as UserRole;
 }
 
 export function getRoleMeta(role: UserRole) {

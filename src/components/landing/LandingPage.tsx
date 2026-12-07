@@ -31,37 +31,31 @@ const FEATURES = [
     icon: ScanFace,
     title: "Browser-Native Forensic Engine",
     description:
-      "Analyze meeting recordings locally via Web Audio and frame-level canvas signal processing. Raw video never leaves your device unless you opt in.",
+      "Run bounded, browser-local technical sampling on supported meeting video. This analysis flow does not upload raw media and does not issue authenticity verdicts.",
   },
   {
     icon: Waves,
-    title: "AV-Sync & Lip-Motion Correlation",
+    title: "Exploratory Signal Measurements",
     description:
-      "Measure audio speech energy against lower-face motion dynamics across sliding time windows to detect dubbed or lip-synced manipulation.",
-  },
-  {
-    icon: Activity,
-    title: "rPPG Vital-Signal Coherence",
-    description:
-      "Extract remote photoplethysmography (rPPG) green-channel periodicity and quality-gate metrics to surface synthetic face-swap artifacts.",
+      "Review sampled audio energy, frame pixel changes, luminance, and correlation. Measurements are unvalidated and do not determine authenticity.",
   },
   {
     icon: HardDrive,
-    title: "Policy-Driven Retention Vault",
+    title: "Retention Metadata Preview",
     description:
-      "Enforce Zero-Retention, 30/90/365-day auto-expiry, or Legal Hold per case with manual purge controls and virus-scan-ready upload checks.",
+      "Inspect legacy owner-scoped retention metadata. Policy updates, media uploads, purge, and scheduled expiry are disabled until trusted Cloud controls are deployed.",
   },
   {
     icon: UserCheck,
-    title: "Accountable Review Dispositions",
+    title: "Review Disposition Preview",
     description:
-      "Role-gated Approve, Reject, Flag, and Escalate workflows with mandatory rationale notes, full decision history, and status tracking.",
+      "Review the proposed Approve, Reject, Flag, and Escalate workflow. Submissions and authoritative decision history remain unavailable pending trusted relational persistence.",
   },
   {
     icon: FileText,
-    title: "Signed PDF Forensic Dossiers",
+    title: "Branded PDF Case Reports",
     description:
-      "Generate branded, audit-ready PDF reports containing SHA-256 digests, confidence telemetry, evidence timelines, and reviewer sign-off.",
+      "Generate client-side case summaries with SHA-256 integrity checks and explicitly unvalidated measurements. Legacy workflow snapshots are labeled unverified.",
   },
 ];
 
@@ -70,25 +64,25 @@ const WORKFLOW_STEPS = [
     step: "01",
     title: "Create Case & Ingest Locally",
     description:
-      "Open a private investigation record and load meeting video or audio directly in your browser. A SHA-256 media digest is computed immediately on-device.",
+      "Open a case and select supported local video. File size, signature, duration, and resolution limits are checked before media hashing and sampling.",
   },
   {
     step: "02",
-    title: "Multi-Signal Forensic Pipeline",
+    title: "On-Device Signal Sampling",
     description:
-      "Run Quality Gate, AV-Sync cross-correlation, rPPG pulse coherence, and fusion scoring to build an explainable timestamped evidence timeline.",
+      "Review exploratory pixel and audio measurements in a time-indexed sample view. The sampler does not generate an authenticity verdict.",
   },
   {
     step: "03",
-    title: "Retention & Human Disposition",
+    title: "Review Workflow (Unavailable)",
     description:
-      "Select whether raw media stays purely local or enters private owner-scoped storage with auto-expiry, then record an Approve, Reject, Flag, or Escalate decision.",
+      "Review legacy owner-scoped retention metadata. Review decisions and retention changes remain disabled until relational Cloud policies are deployed.",
   },
   {
     step: "04",
-    title: "Export PDF & Append-Only Audit",
+    title: "Export a Case Summary",
     description:
-      "Download a court- and compliance-ready PDF report backed by immutable database triggers and a complete chain-of-custody activity trail.",
+      "Download a client-generated summary with measurement limitations. Legacy Storage activity is an unverified snapshot, not an audit or chain-of-custody record.",
   },
 ];
 
@@ -98,38 +92,38 @@ const USE_CASES = [
     tag: "Finance & Executive Security",
     title: "Executive Impersonation Defense",
     description:
-      "Verify suspect treasury or wire-transfer video briefings before releasing funds, without exposing confidential board recordings to third-party clouds.",
+      "Support human review of suspicious treasury or wire-transfer video briefings without uploading raw recordings for analysis.",
   },
   {
     icon: Scale,
     tag: "Legal & Compliance",
-    title: "E-Discovery & Legal Hold Audits",
+    title: "Counsel Case Summaries",
     description:
-      "Maintain defensible SHA-256 chains of custody, enforce legal-hold retention windows, and export standardized PDF forensic summaries for counsel.",
+      "Export exploratory case summaries for counsel's independent review. This build does not provide authoritative Legal Hold or retention auditing.",
   },
   {
     icon: Fingerprint,
     tag: "Talent & HR Trust",
-    title: "Remote Candidate Verification",
+    title: "Remote Candidate Review",
     description:
-      "Investigate suspected proxy interviews or real-time deepfake overlays with objective AV-sync lag and signal-coherence diagnostics.",
+      "Organize suspected proxy-interview or video-overlay concerns for qualified human reviewers; measurements are not identity verification.",
   },
   {
     icon: FileSpreadsheet,
     tag: "SOC & Trust Teams",
-    title: "Incident Escalation Triage",
+    title: "On-device Signal Triage",
     description:
-      "Standardize how analysts flag anomalous calls, escalate high-risk cases to lead reviewers, and audit every decision across teams.",
+      "Review on-device signal samples. Cross-user review decisions and workflow audit history are not enabled in this build.",
   },
 ];
 
 const TRUST_GUARANTEES = [
-  "Zero-egress media analysis: raw meeting video stays in browser memory unless explicitly retained",
-  "Row-Level Security (RLS) & private case-owner-scoped storage bucket isolation",
-  "Role-Based Access Control (Admin, Lead Investigator, Reviewer, Analyst)",
-  "Virus-scan-ready file validation with magic-byte checks, MIME allowlists, and SHA-256 integrity",
-  "Append-only Postgres & vault audit logging for every case, retention, and review action",
-  "GDPR & enterprise data-minimization aligned retention auto-expiry policies",
+  "Media sampling runs in the browser; raw meeting video is not uploaded for analysis",
+  "Repository policies scope case records and Storage paths by owner; deployed Cloud policies are unverified",
+  "Roles come from trusted Supabase app_metadata; role-protected workflow writes are disabled pending Cloud policies",
+  "File signature and SHA-256 checks are structural checks, not malware scanning",
+  "Case create/update events have a Postgres trigger; Storage workflow records are mutable snapshots",
+  "No scheduled server-side retention deletion is configured in this build",
 ];
 
 export function LandingPage() {
@@ -236,13 +230,13 @@ export function LandingPage() {
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-primary">
                 <Lock className="size-3" aria-hidden="true" />
-                Zero-egress meeting forensics
+                On-device media sampling
               </div>
               <h1 className="mt-6 text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem] lg:leading-[1.12]">
-                Verify high-stakes meetings without exposing raw video.
+                Review high-stakes meeting media without uploading raw recordings for analysis.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-                MeetShield combines browser-native AV-sync, rPPG vital-signal coherence, policy-driven evidence retention, and human-in-the-loop review workflows inside a private investigation vault.
+                MeetShield samples supported media locally and organizes case records and client-generated summaries. Review and retention writes remain disabled until trusted Cloud controls are available.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -266,12 +260,12 @@ export function LandingPage() {
                   <dd className="mt-1 text-lg font-semibold tabular-nums">100% On-Device</dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[10px] uppercase text-muted-foreground">Custody integrity</dt>
-                  <dd className="mt-1 text-lg font-semibold tabular-nums">SHA-256 + RLS</dd>
+                  <dt className="font-mono text-[10px] uppercase text-muted-foreground">Media integrity</dt>
+                  <dd className="mt-1 text-lg font-semibold tabular-nums">SHA-256 check</dd>
                 </div>
                 <div>
                   <dt className="font-mono text-[10px] uppercase text-muted-foreground">Disposition output</dt>
-                  <dd className="mt-1 text-lg font-semibold tabular-nums">Signed PDF</dd>
+                  <dd className="mt-1 text-lg font-semibold tabular-nums">Branded PDF</dd>
                 </div>
               </dl>
             </div>
@@ -287,10 +281,10 @@ export function LandingPage() {
           <div className="max-w-2xl">
             <p className="font-mono text-xs uppercase tracking-widest text-primary">Core capabilities</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-              Built for accountable forensic investigation teams
+              Built for accountable case review teams
             </h2>
             <p className="mt-3 text-base leading-7 text-muted-foreground">
-              Every module separates sensitive local media inspection from tamper-evident cloud case records and compliance reporting.
+              Media measurements run locally. Case records use the configured Lovable Cloud workspace; review and retention workflow writes are currently disabled.
             </p>
           </div>
 
@@ -320,11 +314,11 @@ export function LandingPage() {
               <div className="max-w-2xl">
                 <p className="font-mono text-xs uppercase tracking-widest text-primary">Architecture & workflow</p>
                 <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-                  From raw recording to defensible verdict in four steps
+                  From local media sampling to human review in four steps
                 </h2>
               </div>
               <span className="inline-flex items-center gap-2 font-mono text-xs uppercase text-muted-foreground">
-                <Clock3 className="size-4 text-primary" aria-hidden="true" /> Sub-second case sync
+                <Clock3 className="size-4 text-primary" aria-hidden="true" /> Cloud case sync
               </span>
             </div>
 
@@ -377,7 +371,7 @@ export function LandingPage() {
                 Privacy by architecture, accountability by design
               </h2>
               <p className="mt-4 text-base leading-7 text-muted-foreground">
-                MeetShield eliminates unnecessary media egress. Investigators analyze recordings in their local browser runtime while Postgres RLS, private storage policies, and append-only audit trails protect every disposition.
+                Raw media sampling stays in the browser. Case records and review data use Lovable Cloud; workspace owners must configure and verify server-side access and retention policies before relying on them for investigations.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button asChild>
@@ -411,10 +405,10 @@ export function LandingPage() {
           <div className="relative overflow-hidden rounded-2xl border border-primary/30 bg-card px-6 py-12 text-center shadow-xl sm:px-12 sm:py-16">
             <p className="font-mono text-xs uppercase tracking-widest text-primary">Ready to investigate</p>
             <h2 className="mx-auto mt-3 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
-              Bring explainable forensics and verifiable custody to every review.
+              Bring organized media review and clear case documentation to every investigation.
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-              Create your investigator account, run browser-native signal diagnostics on meeting media, and export compliant PDF evidence dossiers in minutes.
+              Create an investigator account, run browser-local exploratory signal sampling, and export a client-generated case summary.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Button asChild size="lg" className="h-11 px-7">
@@ -438,7 +432,7 @@ export function LandingPage() {
             <div>
               <p className="text-sm font-semibold">MeetShield Evidence Vault</p>
               <p className="font-mono text-[10px] uppercase text-muted-foreground">
-                Zero-egress forensics · Private case custody
+                On-device sampling · Private case records
               </p>
             </div>
           </div>

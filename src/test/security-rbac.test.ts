@@ -1,19 +1,70 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { getRoleMeta, hasPermission, normalizeUserRole, USER_ROLES } from "@/lib/rbac";
+import { roleFromAppMetadata } from "@/lib/preferences";
+import { requireClaimPermission, roleFromVerifiedClaims } from "@/lib/authorization";
 import {
   CaseInputSchema,
+  MAX_MEDIA_BYTES,
+  ProfileSettingsSchema,
   ReviewDecisionInputSchema,
   SlidingWindowRateLimiter,
+  computeFileSha256,
   inspectFileBeforeUse,
   sanitizeStorageFilename,
+  validateFileBeforeUse,
 } from "@/lib/security";
 
 describe("RBAC permissions", () => {
-  it("normalizes unknown roles to LEAD_INVESTIGATOR", () => {
-    expect(normalizeUserRole("UNKNOWN_ROLE")).toBe("LEAD_INVESTIGATOR");
+  it("defaults unknown roles to the least-privileged Analyst role", () => {
+    expect(normalizeUserRole("UNKNOWN_ROLE")).toBe("ANALYST");
     expect(normalizeUserRole("ANALYST")).toBe("ANALYST");
     expect(USER_ROLES).toContain("ADMIN");
+  });
+
+  it("uses only valid trusted app metadata for role authorization", () => {
+    expect(roleFromAppMetadata({ role: "ADMIN" })).toBe("ADMIN");
+    expect(roleFromAppMetadata({ role: "UNKNOWN_ROLE" })).toBe("ANALYST");
+    expect(roleFromVerifiedClaims({ user_metadata: { role: "ADMIN" } })).toBeNull();
+    expect(roleFromVerifiedClaims({ app_metadata: {} })).toBeNull();
+    expect(roleFromVerifiedClaims({ app_metadata: { role: "UNKNOWN_ROLE" } })).toBeNull();
+    expect(roleFromVerifiedClaims({ app_metadata: { role: ["ADMIN"] } })).toBeNull();
+    expect(() =>
+      requireClaimPermission({ user_metadata: { role: "ADMIN" } }, "media:delete"),
+    ).toThrow(/not authorized/i);
+    expect(() =>
+      requireClaimPermission({ app_metadata: { role: "UNKNOWN_ROLE" } }, "media:delete"),
+    ).toThrow(/not authorized/i);
+    expect(() =>
+      requireClaimPermission({ app_metadata: {} }, "analysis:run"),
+    ).toThrow(/not authorized/i);
+    expect(requireClaimPermission({ app_metadata: { role: "ADMIN" } }, "media:delete")).toBe(
+      "ADMIN",
+    );
+  });
+
+  it("does not accept a role field in profile settings", () => {
+    const parsed = ProfileSettingsSchema.parse({
+      displayName: "A. Investigator",
+      jobTitle: "",
+      department: "",
+      organization: "",
+      phone: "",
+      bio: "",
+      role: "ADMIN",
+      preferences: {
+        theme: "system",
+        language: "en",
+        timezone: "UTC",
+        notifications: {
+          caseStatusChanges: true,
+          highRiskAlerts: true,
+          retentionExpiryWarnings: true,
+          reviewEscalations: true,
+        },
+      },
+    });
+    expect(parsed).not.toHaveProperty("role");
   });
 
   it("enforces role-specific review and purge permissions", () => {
@@ -27,9 +78,11 @@ describe("RBAC permissions", () => {
   });
 });
 
-describe("Validation, rate limiting, and virus-scan inspection", () => {
+describe("Validation, rate limiting, and structural file inspection", () => {
   it("validates case inputs and review decision rationale rules", () => {
-    expect(CaseInputSchema.safeParse({ title: "  Wire audit ", sourceContext: "Summary" }).success).toBe(true);
+    expect(
+      CaseInputSchema.safeParse({ title: "  Wire audit ", sourceContext: "Summary" }).success,
+    ).toBe(true);
     expect(CaseInputSchema.safeParse({ title: "   ", sourceContext: "" }).success).toBe(false);
 
     expect(
@@ -76,6 +129,80 @@ describe("Validation, rate limiting, and virus-scan inspection", () => {
     const cleanAvatar = await inspectFileBeforeUse(validAvatar, "avatar");
     expect(cleanAvatar.status).toBe("CLEAN");
     expect(cleanAvatar.detectedFormat).toBe("PNG");
+
+    const mismatchedMedia = new File([webmBytes], "mislabelled.mp4", { type: "video/mp4" });
+    const rejected = await inspectFileBeforeUse(mismatchedMedia, "media");
+    expect(rejected.status).toBe("REJECTED");
+  });
+
+  it("rejects oversized media before reading a header or hashing", async () => {
+    const oversizedFile = {
+      name: "large.mp4",
+      size: MAX_MEDIA_BYTES + 1,
+      type: "video/mp4",
+      slice: vi.fn(),
+    } as unknown as File;
+
+    const result = await inspectFileBeforeUse(oversizedFile, "media");
+
+    expect(result.status).toBe("REJECTED");
+    expect(result.sha256).toBeNull();
+    expect(oversizedFile.slice).not.toHaveBeenCalled();
+  });
+
+  it("rejects extension/MIME mismatch before reading content", async () => {
+    const webmBytes = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]);
+    const file = new File([webmBytes], "mislabelled.mp4", { type: "video/webm" });
+    const sliceSpy = vi.spyOn(file, "slice");
+
+    const result = await validateFileBeforeUse(file, "media");
+
+    expect(result.status).toBe("REJECTED");
+    expect(result.sha256).toBeNull();
+    expect(sliceSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not compute a hash for a corrupt container signature", async () => {
+    const file = new File([new Uint8Array([1, 2, 3, 4])], "corrupt.webm", { type: "video/webm" });
+
+    const result = await inspectFileBeforeUse(file, "media");
+
+    expect(result.status).toBe("REJECTED");
+    expect(result.sha256).toBeNull();
+  });
+
+  it("cancels a pending SHA-256 operation and clears its temporary input buffer", async () => {
+    const deferred: { resolve?: (value: ArrayBuffer) => void } = {};
+    let signalDigestStarted: (() => void) | null = null;
+    const digestState: { input: BufferSource | null } = { input: null };
+    const digestStarted = new Promise<void>((resolve) => {
+      signalDigestStarted = resolve;
+    });
+    const digestResult = new Promise<ArrayBuffer>((resolve) => {
+      deferred.resolve = resolve;
+    });
+    const digestSpy = vi.spyOn(globalThis.crypto.subtle, "digest").mockImplementation((_algorithm, data) => {
+      digestState.input = data;
+      signalDigestStarted?.();
+      return digestResult;
+    });
+    const controller = new AbortController();
+    const file = new File([new Uint8Array([1, 2, 3, 4])], "private.bin", { type: "application/octet-stream" });
+
+    try {
+      const hashing = computeFileSha256(file, controller.signal);
+      await digestStarted;
+      controller.abort();
+
+      await expect(hashing).rejects.toMatchObject({ name: "AbortError" });
+      const input = digestState.input;
+      if (!(input instanceof ArrayBuffer)) throw new Error("Expected FileReader to provide an ArrayBuffer.");
+      expect(Array.from(new Uint8Array(input))).toEqual([0, 0, 0, 0]);
+    } finally {
+      deferred.resolve?.(new ArrayBuffer(32));
+      digestSpy.mockRestore();
+    }
+    await digestResult;
   });
 
   it("sanitizes storage filenames safely", () => {

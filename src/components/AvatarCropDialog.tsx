@@ -88,8 +88,14 @@ export function AvatarCropDialog({
       toast.error(inspection.rejectionReason || "Image rejected by security inspection.");
       return;
     }
+    if (!inspection.sha256) {
+      toast.error("Image integrity could not be verified.");
+      return;
+    }
 
-    setScanSummary(`Scan: ${inspection.status} · ${inspection.detectedFormat} · SHA-256 ${inspection.sha256.slice(0, 10)}…`);
+    setScanSummary(
+      `Structural check: ${inspection.status} · ${inspection.detectedFormat} · SHA-256 ${inspection.sha256.slice(0, 10)}…`,
+    );
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();

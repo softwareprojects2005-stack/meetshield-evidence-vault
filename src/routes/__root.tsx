@@ -102,18 +102,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "MeetShield | Zero-Egress Meeting Forensics & Evidence Vault" },
+      { title: "MeetShield | On-Device Media Review & Case Vault" },
       {
         name: "description",
         content:
-          "Browser-native meeting forensic analysis, AV-sync & rPPG coherence verification, media retention controls, and tamper-evident PDF case reports.",
+          "On-device exploratory media measurements, human review workflows, retention controls, and branded PDF case reports.",
       },
       { name: "author", content: "MeetShield" },
-      { property: "og:title", content: "MeetShield | Zero-Egress Meeting Forensics & Evidence Vault" },
+      { property: "og:title", content: "MeetShield | On-Device Media Review & Case Vault" },
       {
         property: "og:description",
         content:
-          "Browser-native meeting forensic analysis, AV-sync & rPPG coherence verification, media retention controls, and tamper-evident PDF case reports.",
+          "On-device exploratory media measurements, human review workflows, retention controls, and branded PDF case reports.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

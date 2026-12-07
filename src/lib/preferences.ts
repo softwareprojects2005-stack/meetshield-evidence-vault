@@ -53,6 +53,13 @@ export type ExtendedProfileMetadata = {
   preferences: UserPreferences;
 };
 
+export function roleFromAppMetadata(value: unknown): UserRole {
+  if (typeof value !== "object" || value === null || !("role" in value)) {
+    return normalizeUserRole(undefined);
+  }
+  return normalizeUserRole(value.role);
+}
+
 export function detectLocalTimezone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -99,7 +106,7 @@ export function extractExtendedProfile(user: User): ExtendedProfileMetadata {
   const badgeFallback = `INV-${user.id.replaceAll("-", "").slice(0, 6).toUpperCase()}`;
 
   return {
-    role: normalizeUserRole(meta["role"]),
+    role: roleFromAppMetadata(user.app_metadata),
     jobTitle: typeof meta["jobTitle"] === "string" ? meta["jobTitle"] : "",
     department: typeof meta["department"] === "string" ? meta["department"] : "",
     organization: typeof meta["organization"] === "string" ? meta["organization"] : "",

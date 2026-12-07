@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { USER_ROLES } from "@/lib/rbac";
-
 export const CaseInputSchema = z.object({
   title: z
     .string()
@@ -21,7 +19,6 @@ export const ProfileSettingsSchema = z.object({
     .trim()
     .min(1, "Display name is required.")
     .max(80, "Display name must be 80 characters or less."),
-  role: z.enum(USER_ROLES),
   jobTitle: z.string().trim().max(80).default(""),
   department: z.string().trim().max(80).default(""),
   organization: z.string().trim().max(100).default(""),
@@ -120,7 +117,7 @@ export type MediaScanStatus = "CLEAN" | "QUARANTINED" | "REJECTED";
 
 export type MediaScanResult = {
   status: MediaScanStatus;
-  sha256: string;
+  sha256: string | null;
   detectedFormat: string;
   mimeType: string;
   sizeBytes: number;
@@ -129,21 +126,27 @@ export type MediaScanResult = {
   rejectionReason?: string;
 };
 
-const ALLOWED_MEDIA_MIME_PREFIXES = [
-  "video/mp4",
-  "video/webm",
-  "video/quicktime",
-  "audio/wav",
-  "audio/x-wav",
-  "audio/mpeg",
-  "audio/mp3",
-  "audio/webm",
-  "audio/ogg",
-];
+export const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
+export const MAX_AVATAR_BYTES = 10 * 1024 * 1024;
 
-const ALLOWED_IMAGE_MIMES = ["image/png", "image/jpeg", "image/webp"];
-const MAX_MEDIA_BYTES = 250 * 1024 * 1024;
-const MAX_AVATAR_BYTES = 10 * 1024 * 1024;
+type SupportedFileRule = {
+  extensions: readonly string[];
+  mimeTypes: readonly string[];
+  detectedFormat: string;
+  kind: "media" | "avatar";
+};
+
+const SUPPORTED_FILE_RULES: readonly SupportedFileRule[] = [
+  { extensions: ["mp4"], mimeTypes: ["video/mp4"], detectedFormat: "MP4/MOV", kind: "media" },
+  { extensions: ["mov"], mimeTypes: ["video/quicktime", "video/mp4"], detectedFormat: "MP4/MOV", kind: "media" },
+  { extensions: ["webm"], mimeTypes: ["video/webm", "audio/webm"], detectedFormat: "WEBM", kind: "media" },
+  { extensions: ["wav"], mimeTypes: ["audio/wav", "audio/x-wav"], detectedFormat: "WAV", kind: "media" },
+  { extensions: ["mp3"], mimeTypes: ["audio/mpeg", "audio/mp3"], detectedFormat: "MP3", kind: "media" },
+  { extensions: ["ogg", "oga"], mimeTypes: ["audio/ogg"], detectedFormat: "OGG", kind: "media" },
+  { extensions: ["png"], mimeTypes: ["image/png"], detectedFormat: "PNG", kind: "avatar" },
+  { extensions: ["jpg", "jpeg"], mimeTypes: ["image/jpeg"], detectedFormat: "JPEG", kind: "avatar" },
+  { extensions: ["webp"], mimeTypes: ["image/webp"], detectedFormat: "WEBP", kind: "avatar" },
+];
 
 function detectMagicSignature(bytes: Uint8Array): string | null {
   if (bytes.length < 4) return null;
@@ -183,25 +186,56 @@ function detectMagicSignature(bytes: Uint8Array): string | null {
 }
 
 export async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
-  if (typeof crypto !== "undefined" && crypto.subtle) {
-    const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
-    return Array.from(new Uint8Array(hashBuffer))
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("");
+  if (typeof crypto === "undefined" || !crypto.subtle) {
+    throw new Error("Secure SHA-256 hashing is unavailable in this browser.");
   }
-  // Deterministic fallback for restricted non-secure environments
-  const bytes = new Uint8Array(buffer);
-  let h1 = 0x811c9dc5;
-  for (let i = 0; i < bytes.length; i += Math.max(1, Math.floor(bytes.length / 4096))) {
-    h1 ^= bytes[i] ?? 0;
-    h1 = Math.imul(h1, 0x01000193);
-  }
-  return (h1 >>> 0).toString(16).padStart(8, "0").repeat(8);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
-async function readBlobAsArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+export async function readBlobAsArrayBuffer(blob: Blob, signal?: AbortSignal): Promise<ArrayBuffer> {
+  throwIfAborted(signal);
+  if (signal && typeof FileReader !== "undefined") {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      const cleanup = () => signal.removeEventListener("abort", handleAbort);
+      const handleAbort = () => {
+        reader.abort();
+        cleanup();
+        reject(abortError());
+      };
+      reader.onload = () => {
+        cleanup();
+        if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+        else reject(new Error("Failed to read blob as an ArrayBuffer."));
+      };
+      reader.onerror = () => {
+        cleanup();
+        reject(reader.error ?? new Error("Failed to read blob"));
+      };
+      reader.onabort = () => {
+        cleanup();
+        reject(abortError());
+      };
+      signal.addEventListener("abort", handleAbort, { once: true });
+      if (signal.aborted) {
+        handleAbort();
+        return;
+      }
+      reader.readAsArrayBuffer(blob);
+    });
+  }
   if (typeof blob.arrayBuffer === "function") {
-    return blob.arrayBuffer();
+    const read = blob.arrayBuffer();
+    if (!signal) return read;
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const handleAbort = () => reject(abortError());
+      signal.addEventListener("abort", handleAbort, { once: true });
+      read.then(resolve, reject).finally(() => signal.removeEventListener("abort", handleAbort));
+      if (signal.aborted) handleAbort();
+    });
   }
   return new Promise<ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader();
@@ -211,80 +245,162 @@ async function readBlobAsArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
   });
 }
 
+function abortError(): DOMException {
+  return new DOMException("Media inspection was cancelled.", "AbortError");
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw abortError();
+}
+
+function fileExtension(fileName: string): string {
+  const dot = fileName.lastIndexOf(".");
+  return dot < 0 ? "" : fileName.slice(dot + 1).toLowerCase();
+}
+
+function rejectedInspection(
+  file: File,
+  mimeType: string,
+  checkedAt: string,
+  rejectionReason: string,
+  status: "REJECTED" | "QUARANTINED" = "REJECTED",
+  detectedFormat = "UNKNOWN",
+): MediaScanResult {
+  return {
+    status,
+    sha256: null,
+    detectedFormat,
+    mimeType,
+    sizeBytes: file.size,
+    checkedAt,
+    scannerEngine: "meetshield-structural-inspection-v3",
+    rejectionReason,
+  };
+}
+
 /**
- * Virus-scan-ready structural & cryptographic media inspection.
- * Validates MIME allowlist, size limits, magic-byte header integrity,
- * and rejects executable payloads prior to browser processing or vault retention.
+ * Performs bounded size, extension, MIME, and signature checks without hashing.
+ * A matching signature is structural validation, not malware scanning.
  */
-export async function inspectFileBeforeUse(
+export async function validateFileBeforeUse(
   file: File,
   kind: "media" | "avatar",
+  signal?: AbortSignal,
 ): Promise<MediaScanResult> {
   const maxBytes = kind === "avatar" ? MAX_AVATAR_BYTES : MAX_MEDIA_BYTES;
   const checkedAt = new Date().toISOString();
-  const mimeType = file.type || "application/octet-stream";
+  const declaredMime = file.type.trim().toLowerCase();
+  const extension = fileExtension(file.name);
+  const rule = SUPPORTED_FILE_RULES.find((candidate) => candidate.kind === kind && candidate.extensions.includes(extension));
+  const mimeType = declaredMime || rule?.mimeTypes[0] || "application/octet-stream";
 
-  const headSlice = await readBlobAsArrayBuffer(file.slice(0, 64));
-  const magic = detectMagicSignature(new Uint8Array(headSlice));
-  const fullBuffer = await readBlobAsArrayBuffer(file);
-  const sha256 = await computeSha256Hex(fullBuffer);
-
-  if (magic === "EXECUTABLE_PE" || magic === "EXECUTABLE_ELF") {
-    return {
-      status: "QUARANTINED",
-      sha256,
-      detectedFormat: magic,
-      mimeType,
-      sizeBytes: file.size,
-      checkedAt,
-      scannerEngine: "meetshield-magic-signature-v1",
-      rejectionReason: "Executable binary signature detected and quarantined.",
-    };
-  }
+  throwIfAborted(signal);
 
   if (file.size === 0 || file.size > maxBytes) {
-    return {
-      status: "REJECTED",
-      sha256,
-      detectedFormat: magic ?? "UNKNOWN",
+    return rejectedInspection(
+      file,
       mimeType,
-      sizeBytes: file.size,
       checkedAt,
-      scannerEngine: "meetshield-magic-signature-v1",
-      rejectionReason:
-        file.size === 0
-          ? "Empty file cannot be ingested."
-          : `File exceeds ${Math.round(maxBytes / (1024 * 1024))} MB limit.`,
-    };
+      file.size === 0
+        ? "Empty file cannot be ingested."
+        : `File exceeds ${Math.round(maxBytes / (1024 * 1024))} MB limit.`,
+    );
   }
 
-  const mimeAllowed =
-    kind === "avatar"
-      ? ALLOWED_IMAGE_MIMES.includes(mimeType)
-      : ALLOWED_MEDIA_MIME_PREFIXES.some((prefix) => mimeType.startsWith(prefix));
+  if (!rule) {
+    return rejectedInspection(file, mimeType, checkedAt, `Unsupported ${kind} file extension.`);
+  }
 
-  if (!mimeAllowed && !magic) {
-    return {
-      status: "REJECTED",
-      sha256,
-      detectedFormat: "UNSUPPORTED",
+  if (declaredMime && !rule.mimeTypes.includes(declaredMime)) {
+    return rejectedInspection(file, mimeType, checkedAt, "File extension and declared MIME type do not match.");
+  }
+
+  throwIfAborted(signal);
+  const headSlice = await readBlobAsArrayBuffer(file.slice(0, 64), signal);
+  throwIfAborted(signal);
+  const magic = detectMagicSignature(new Uint8Array(headSlice));
+
+  if (magic === "EXECUTABLE_PE" || magic === "EXECUTABLE_ELF") {
+    return rejectedInspection(
+      file,
       mimeType,
-      sizeBytes: file.size,
       checkedAt,
-      scannerEngine: "meetshield-magic-signature-v1",
-      rejectionReason: `Unsupported file type (${mimeType}).`,
-    };
+      "Executable binary signature detected and rejected. This is not a malware scan.",
+      "QUARANTINED",
+      magic,
+    );
+  }
+
+  if (!magic || magic !== rule.detectedFormat) {
+    return rejectedInspection(
+      file,
+      mimeType,
+      checkedAt,
+      `File signature does not match the supported ${extension.toUpperCase()} container.`,
+      "REJECTED",
+      magic ?? "UNKNOWN",
+    );
   }
 
   return {
     status: "CLEAN",
-    sha256,
-    detectedFormat: magic ?? mimeType.toUpperCase(),
+    sha256: null,
+    detectedFormat: magic,
     mimeType,
     sizeBytes: file.size,
     checkedAt,
-    scannerEngine: "meetshield-magic-signature-v1",
+    scannerEngine: "meetshield-structural-inspection-v3",
   };
+}
+
+export async function computeFileSha256(file: File, signal?: AbortSignal): Promise<string> {
+  throwIfAborted(signal);
+  const buffer = await readBlobAsArrayBuffer(file, signal);
+  try {
+    throwIfAborted(signal);
+    const digest = computeSha256Hex(buffer);
+    if (!signal) return await digest;
+    return await new Promise<string>((resolve, reject) => {
+      let settled = false;
+      const cleanup = () => signal.removeEventListener("abort", handleAbort);
+      const handleAbort = () => {
+        settled = true;
+        cleanup();
+        reject(abortError());
+      };
+      signal.addEventListener("abort", handleAbort, { once: true });
+      digest.then(
+        (hash) => {
+          cleanup();
+          if (!settled) resolve(hash);
+        },
+        (error: unknown) => {
+          cleanup();
+          if (!settled) reject(error);
+        },
+      );
+      if (signal.aborted) handleAbort();
+    });
+  } finally {
+    new Uint8Array(buffer).fill(0);
+  }
+}
+
+/**
+ * Performs structural validation and a bounded SHA-256 integrity check.
+ * This does not scan for malware.
+ */
+export async function inspectFileBeforeUse(
+  file: File,
+  kind: "media" | "avatar",
+  signal?: AbortSignal,
+): Promise<MediaScanResult> {
+  const inspection = await validateFileBeforeUse(file, kind, signal);
+  if (inspection.status !== "CLEAN") return inspection;
+
+  const sha256 = await computeFileSha256(file, signal);
+  throwIfAborted(signal);
+  return { ...inspection, sha256 };
 }
 
 export function sanitizeStorageFilename(filename: string): string {

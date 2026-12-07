@@ -1,6 +1,25 @@
 # MeetShield roadmap
 
-- [x] Build profile-aware sign-in, signup, password recovery, and a protected app shell.
-- [x] Add the Cloud-backed dashboard, case creation/search/status management, and append-only case activity history.
-- [x] Establish private evidence storage scoped to each account and case; keep analysis media on-device unless retention is explicitly chosen.
-- [ ] Verify signed-in account and case workflows in a real browser session; blocked until a confirmed account is available and credits resume.
+## Current baseline
+
+- **Working foundations:** Supabase sign-in/session protection, owner-scoped case CRUD and case create/update audit events, profile/settings UI, dark/light/system themes, bounded browser-local media sampling with versioned technical quality gates and timestamped exploratory evidence, and client-generated case-summary PDFs.
+- **Partial or unverified:** Role display and server-side authorization checks exist, but case access is owner-only; deployed Cloud policies have not been verified. Profile preferences persist, but notification toggles do not send notifications. Avatar crops are stored as data URLs in the profile row.
+- **Disabled or not implemented:** Relational analysis/evidence/review/retention records, review and retention writes, trusted media deletion, scheduled expiry, challenge-response, validated authenticity analysis, and durable export audit. Legacy Storage JSON is an editable, unverified snapshot.
+- **Guardrail:** Keep raw media analysis in the browser. Do not present measurements as forensic findings or enable workflow writes until trusted persistence and authorization are deployed and verified.
+
+## Prioritized iterations
+
+| Order | Priority / effort | Objective and acceptance | Current status |
+|---|---|---|---|
+| 1. Truthful local safety baseline | **P0 / Medium** · Independent · High impact · Local | Align product claims with working behavior; reject oversized files before full reads or hashing; make local file release/cancel behavior explicit. Verify no raw-media upload, no authenticity verdict, and focused unit/UI coverage for limits, cleanup, and copy. | Implemented locally and verified in Phase 1. |
+| 2. Validated analysis and evidence | **P0 / Large** · Depends on 1 and expert validation · High impact · Primarily local | Define reproducible AV-sync/rPPG branches, quality gates, sample provenance, versioned measurements, and explainable evidence intervals. Acceptance requires a documented protocol, representative ground-truth evaluation, and expert review before any inference or confidence score is exposed. | Phase 1 quality gates and exploratory samples remain unchanged. Phase 2 Milestone 1 adds a separate versioned Zod evidence contract and rule-trace validation; no face, AV-sync, rPPG, fusion, or scientific inference is implemented. Consented datasets and expert evaluation remain outstanding. |
+| 3. Challenge-response capture | **P1 / Large** · Depends on 1 and capture/evidence design · High impact · Local prototype; persistence depends on Cloud | Add consented, unpredictable prompts and timestamped response evidence with integrity metadata. Test prompt expiry/replay handling and supported-device failure states. Do not describe challenge completion as proof of authenticity. |
+| 4. Trusted Cloud workflow foundation | **P0 / Large** · Cloud-blocked · High impact | Through Lovable's supported workflow, establish case membership/role enforcement, relational analysis/evidence/review/retention records, transactional audit writes, restrictive Storage policies, deletion jobs, and a verified schedule. Include idempotent legacy backfill/reconciliation that preserves originals and labels uncertain records `legacy_unverified`. Verify RLS and Storage denial cases in the deployed project before enabling writes. |
+| 5. Reviewer lifecycle and reports | **P0 / Large** · Depends on 4 · High impact | Restore decisions/status transitions, comments/history, retention/legal holds, trusted audit events, and authorized reports only against the deployed relational model. Verify cross-user/case denial, transaction integrity, legal-hold behavior, retries, and report access/audit. |
+| 6. Workspace completeness and quality | **P2 / Medium** · Depends on relevant workflows; some work can run in parallel · Medium impact | Complete workspace-wide inventory/pagination, real notification delivery, avatar object storage, language coverage, responsive/accessibility checks, measured performance, and browser/integration tests. Acceptance uses Lighthouse and latency measurements rather than unverified targets. |
+
+## Execution and Cloud dependency
+
+Iteration 1 is complete locally. Phase 2 Milestone 1 is locally implemented as a schema-only foundation; later analysis branches remain unimplemented and scientifically unvalidated. Stop for review/approval before beginning face tracking, AV-sync, rPPG, or fusion. Iterations 4–5 remain blocked until the project owner restores Lovable Cloud provisioning access and deployed policies/functions/scheduling are independently verified; local tests or UI controls are not deployment evidence. Iteration 3's capture prototype may proceed locally only after authorization, but durable challenge records depend on the Cloud workflow foundation.
+
+The latest Cloud capability probe was blocked by the account's plan/credit limit (402); no Cloud resources were provisioned. The project owner must restore/authorize Lovable Cloud access and use its supported schema, policy, function, secrets, and scheduling workflows. Do not hand-edit generated files, `drizzle/`, or `supabase/migrations/`.

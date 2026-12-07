@@ -7,17 +7,17 @@ import { LandingPage } from "@/components/landing/LandingPage";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MeetShield | Zero-Egress Meeting Forensics & Evidence Vault" },
+      { title: "MeetShield | On-Device Media Review & Case Vault" },
       {
         name: "description",
         content:
-          "Browser-native meeting forensic analysis, AV-sync & rPPG verification, policy-driven media retention, and branded PDF evidence reports.",
+          "On-device exploratory media measurements, human review workflows, retention controls, and branded PDF case reports.",
       },
-      { property: "og:title", content: "MeetShield | Zero-Egress Meeting Forensics & Evidence Vault" },
+      { property: "og:title", content: "MeetShield | On-Device Media Review & Case Vault" },
       {
         property: "og:description",
         content:
-          "Browser-native meeting forensic analysis, AV-sync & rPPG verification, policy-driven media retention, and branded PDF evidence reports.",
+          "On-device exploratory media measurements, human review workflows, retention controls, and branded PDF case reports.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

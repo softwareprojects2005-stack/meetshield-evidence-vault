@@ -10,7 +10,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { CalendarClock, CheckCircle2, HardDrive, Lock, ShieldCheck, Trash2, UploadCloud } from "lucide-react";
+import { AlertTriangle, CalendarClock, HardDrive, Lock, ShieldCheck, Trash2, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +21,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatTimestamp, type SupportedLanguage } from "@/lib/preferences";
 import { hasPermission, type UserRole } from "@/lib/rbac";
 import { RETENTION_POLICIES, type RetentionPolicy } from "@/lib/security";
-import { retentionPolicyLabel, type CaseRetentionState } from "@/lib/vault-storage";
+import {
+  RELATIONAL_WORKFLOW_WRITES_AVAILABLE,
+  WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE,
+} from "@/lib/workflow-persistence";
+import {
+  retentionPolicyLabel,
+  type CaseRetentionState,
+} from "@/lib/vault-storage";
 
 export function RetentionControlsPanel({
   retention,
@@ -53,6 +60,10 @@ export function RetentionControlsPanel({
   const canDeleteMedia = hasPermission(role, "media:delete");
 
   async function handleSavePolicy() {
+    if (!RELATIONAL_WORKFLOW_WRITES_AVAILABLE) {
+      toast.error(WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE);
+      return;
+    }
     if (!canManageRetention) {
       toast.error("Your role cannot modify retention policies.");
       return;
@@ -73,6 +84,10 @@ export function RetentionControlsPanel({
   }
 
   async function handleUploadToVault(file: File) {
+    if (!RELATIONAL_WORKFLOW_WRITES_AVAILABLE) {
+      toast.error(WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE);
+      return;
+    }
     if (!canRetainMedia) {
       toast.error("Your role cannot retain media in cloud storage.");
       return;
@@ -80,7 +95,7 @@ export function RetentionControlsPanel({
     setUploadingMedia(true);
     try {
       await onRetainFile(file);
-      toast.success("Media passed virus-scan check and was retained in private owner-scoped storage.");
+      toast.success("Media passed file signature checks and was retained in the configured private storage.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not retain media file.");
     } finally {
@@ -94,6 +109,10 @@ export function RetentionControlsPanel({
   }
 
   async function handlePurge() {
+    if (!RELATIONAL_WORKFLOW_WRITES_AVAILABLE) {
+      toast.error(WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE);
+      return;
+    }
     if (!canDeleteMedia) {
       toast.error("Only Admin or Lead Investigator roles can purge retained evidence.");
       return;
@@ -117,21 +136,30 @@ export function RetentionControlsPanel({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CalendarClock className="size-4 text-primary" aria-hidden="true" />
-              <h2 className="text-base font-semibold">Retention & Auto-Expiry Policy</h2>
+              <h2 className="text-base font-semibold">Retention Metadata Snapshot</h2>
             </div>
             <Badge variant="outline" className="font-mono text-[10px] uppercase">
-              {retention.policy === "LEGAL_HOLD" ? "Hold Active" : "Auto-Enforced"}
+              {retention.policy === "LEGAL_HOLD" ? "Hold Snapshot" : "Storage Snapshot"}
             </Badge>
           </div>
           <p className="text-xs leading-5 text-muted-foreground">
-            Control how long retained artifacts remain in private storage. Selecting Zero-Retention keeps analysis strictly on-device and purges any prior vault upload.
+            Retention values below are read from owner-editable Storage JSON. Expiry deadlines are not enforced by a scheduled server process.
           </p>
 
+          {!RELATIONAL_WORKFLOW_WRITES_AVAILABLE && (
+            <p
+              className="rounded-md border border-chart-2/35 bg-chart-2/10 p-3 text-xs leading-5 text-foreground"
+              role="status"
+            >
+              {WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE}
+            </p>
+          )}
+
           <div className="space-y-2">
-            <Label htmlFor="retention-policy-select">Active retention schedule</Label>
+            <Label htmlFor="retention-policy-select">Stored policy value</Label>
             <Select
               value={policy}
-              disabled={!canManageRetention}
+              disabled={!canManageRetention || !RELATIONAL_WORKFLOW_WRITES_AVAILABLE}
               onValueChange={(val) => setPolicy(val as RetentionPolicy)}
             >
               <SelectTrigger id="retention-policy-select">
@@ -162,25 +190,25 @@ export function RetentionControlsPanel({
 
           <div className="rounded-lg border border-border bg-muted/25 p-3.5 text-xs">
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Current expiry deadline</span>
+              <span className="text-muted-foreground">Stored expiry deadline</span>
               <span className="font-mono font-medium">
                 {retention.expiresAt
                   ? formatTimestamp(retention.expiresAt, { language, timezone })
                   : retention.policy === "LEGAL_HOLD"
-                    ? "Suspended (Legal Hold)"
+                    ? "Deadline suppressed (not enforced)"
                     : "None (Zero-Retention)"}
               </span>
             </div>
             {retention.autoPurgedAt && (
               <p className="mt-2 font-mono text-[10px] uppercase text-chart-2">
-                Previous media auto-purged on {formatTimestamp(retention.autoPurgedAt, { language, timezone })}
+                Legacy Storage record says media was purged on {formatTimestamp(retention.autoPurgedAt, { language, timezone })}; this is unverified.
               </p>
             )}
           </div>
 
           <Button
             type="button"
-            disabled={!canManageRetention || savingPolicy}
+            disabled={!canManageRetention || !RELATIONAL_WORKFLOW_WRITES_AVAILABLE || savingPolicy}
             onClick={() => void handleSavePolicy()}
           >
             {savingPolicy ? "Saving policy..." : "Apply retention policy"}
@@ -192,10 +220,10 @@ export function RetentionControlsPanel({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <HardDrive className="size-4 text-primary" aria-hidden="true" />
-              <h2 className="text-base font-semibold">Private Evidence Blob Custody</h2>
+              <h2 className="text-base font-semibold">Legacy Retained Media Reference</h2>
             </div>
             <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-chart-1">
-              <Lock className="size-3" aria-hidden="true" /> Owner-scoped RLS
+              <Lock className="size-3" aria-hidden="true" /> Cloud policy unverified
             </span>
           </div>
 
@@ -205,21 +233,26 @@ export function RetentionControlsPanel({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{retention.retainedMediaName}</p>
                   <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                    {(retention.retainedMediaBytes / 1024).toFixed(1)} KB · Scan: {retention.scanStatus}
+                    {(retention.retainedMediaBytes / 1024).toFixed(1)} KB · Legacy scan label: {retention.scanStatus} (unverified)
                   </p>
                   {retention.retainedMediaSha256 && (
                     <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">
-                      SHA-256: {retention.retainedMediaSha256}
+                      Stored SHA-256 (unverified): {retention.retainedMediaSha256}
                     </p>
                   )}
                 </div>
-                <CheckCircle2 className="size-5 shrink-0 text-chart-1" aria-hidden="true" />
+                <AlertTriangle className="size-5 shrink-0 text-chart-2" aria-hidden="true" />
               </div>
 
               <div className="flex flex-wrap gap-2">
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button type="button" variant="destructive" size="sm" disabled={!canDeleteMedia || purging}>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={!canDeleteMedia || !RELATIONAL_WORKFLOW_WRITES_AVAILABLE || purging}
+                    >
                       <Trash2 className="size-3.5" aria-hidden="true" />
                       {purging ? "Purging..." : "Manual purge media"}
                     </Button>
@@ -228,12 +261,17 @@ export function RetentionControlsPanel({
                     <AlertDialogHeader>
                       <AlertDialogTitle>Purge retained evidence media?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        This permanently deletes &ldquo;{retention.retainedMediaName}&rdquo; from private cloud storage. Case records, forensic JSON summary, and audit logs remain intact.
+                        Purge is unavailable until a trusted deletion workflow and relational retry state are configured.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => void handlePurge()}>Purge media</AlertDialogAction>
+                      <AlertDialogAction
+                        disabled={!RELATIONAL_WORKFLOW_WRITES_AVAILABLE}
+                        onClick={() => void handlePurge()}
+                      >
+                        Purge media
+                      </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
                 </AlertDialog>
@@ -241,9 +279,9 @@ export function RetentionControlsPanel({
             </div>
           ) : (
             <div className="space-y-3 rounded-lg border border-dashed border-border bg-muted/20 p-5">
-              <p className="text-sm font-medium">No raw media stored in cloud</p>
+              <p className="text-sm font-medium">No retained media reference in this snapshot</p>
               <p className="text-xs leading-5 text-muted-foreground">
-                MeetShield keeps raw video strictly on-device by default. Only retain a copy in your private case folder when required by compliance or escalation.
+                Media analysis stays in the browser. Evidence retention is currently disabled because Cloud-managed role and deletion policies are not available.
               </p>
 
               <div className="flex flex-wrap gap-2 pt-1">
@@ -251,21 +289,27 @@ export function RetentionControlsPanel({
                   <Button
                     type="button"
                     size="sm"
-                    disabled={!canRetainMedia || uploadingMedia}
+                    disabled={!canRetainMedia || !RELATIONAL_WORKFLOW_WRITES_AVAILABLE || uploadingMedia}
                     onClick={() => void handleUploadToVault(lastAnalyzedFile)}
                   >
                     <UploadCloud className="size-4" aria-hidden="true" />
                     {uploadingMedia ? "Scanning & retaining..." : `Retain "${lastAnalyzedFile.name}"`}
                   </Button>
                 )}
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent">
+                <label
+                  className={`inline-flex items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium ${
+                    canRetainMedia && RELATIONAL_WORKFLOW_WRITES_AVAILABLE
+                      ? "cursor-pointer hover:bg-accent"
+                      : "cursor-not-allowed opacity-50"
+                  }`}
+                >
                   <UploadCloud className="size-3.5" aria-hidden="true" />
                   <span>{uploadingMedia ? "Uploading..." : "Select & retain media"}</span>
                   <input
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime,audio/wav,audio/mpeg,audio/webm"
                     className="sr-only"
-                    disabled={!canRetainMedia || uploadingMedia}
+                    disabled={!canRetainMedia || !RELATIONAL_WORKFLOW_WRITES_AVAILABLE || uploadingMedia}
                     onChange={(event) => void handleFileSelect(event)}
                   />
                 </label>
@@ -276,7 +320,7 @@ export function RetentionControlsPanel({
           <div className="flex items-start gap-2.5 border-t border-border pt-3 text-xs text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
             <span>
-              All retained uploads undergo MIME allowlist, size limit, magic-byte virus signature check, and SHA-256 verification before storage.
+              Local file checks validate structure and SHA-256 only; they are not malware scanning. Cloud retention is disabled.
             </span>
           </div>
         </section>

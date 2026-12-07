@@ -1,15 +1,12 @@
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   Activity,
-  AlertTriangle,
-  CheckCircle2,
   Cpu,
   FileVideo2,
   LoaderCircle,
   Play,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Upload,
   Waves,
 } from "lucide-react";
@@ -28,53 +25,29 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
-  generateSyntheticSampleClip,
   runBrowserForensicAnalysis,
   type ForensicAnalysisReport,
   type ForensicProgressStage,
-  type RiskLevel,
-  type TimelineSeverity,
 } from "@/lib/forensic-engine";
 import { formatTimestamp, type SupportedLanguage } from "@/lib/preferences";
 import { hasPermission, type UserRole } from "@/lib/rbac";
+import {
+  RELATIONAL_WORKFLOW_WRITES_AVAILABLE,
+  WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE,
+} from "@/lib/workflow-persistence";
 
 const STAGE_LABELS: Record<ForensicProgressStage, string> = {
-  INSPECTING_FILE: "Running SHA-256 hash & magic-byte virus scan...",
-  DECODING_MEDIA: "Decoding audio & sampling video frames locally...",
-  QUALITY_GATE: "Evaluating luminance, sharpness, and audio SNR...",
-  AV_SYNC: "Measuring AV-sync & lip-motion cross-correlation...",
-  RPPG_COHERENCE: "Extracting facial rPPG green-channel periodicity...",
-  FUSION_RULES: "Computing explainable fusion confidence score...",
+  INSPECTING_FILE: "Checking file size, type, and signature...",
+  CHECKING_MEDIA_LIMITS: "Checking media duration and resolution...",
+  DECODING_MEDIA: "Sampling media locally in this browser...",
+  QUALITY_ASSESSMENT: "Assessing technical signal quality...",
+  EVIDENCE_MAPPING: "Mapping samples to media timestamps...",
+  FINALIZING: "Finalizing an inconclusive, explainable report...",
 };
-
-function riskBadgeStyle(risk: RiskLevel): string {
-  switch (risk) {
-    case "LOW_RISK":
-      return "border-chart-1/35 bg-chart-1/10 text-chart-1";
-    case "MODERATE_RISK":
-      return "border-chart-2/35 bg-chart-2/10 text-chart-2";
-    case "HIGH_RISK":
-      return "border-destructive/35 bg-destructive/10 text-destructive";
-    case "INCONCLUSIVE":
-      return "border-muted-foreground/30 bg-muted text-muted-foreground";
-  }
-}
-
-function severityDotStyle(severity: TimelineSeverity): string {
-  switch (severity) {
-    case "PASS":
-      return "bg-chart-1";
-    case "INFO":
-      return "bg-primary";
-    case "WARN":
-      return "bg-chart-2";
-    case "CRITICAL":
-      return "bg-destructive";
-  }
-}
 
 export function ForensicAnalyzerPanel({
   savedReport,
+  legacyReportNeedsReview,
   role,
   language,
   timezone,
@@ -82,28 +55,64 @@ export function ForensicAnalyzerPanel({
   onSelectedLocalFile,
 }: {
   savedReport: ForensicAnalysisReport | null;
+  legacyReportNeedsReview: boolean;
   role: UserRole;
   language: SupportedLanguage;
   timezone: string;
   onSaveReport: (report: ForensicAnalysisReport) => Promise<void>;
-  onSelectedLocalFile?: (file: File) => void;
+  onSelectedLocalFile?: (file: File | null) => void;
 }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [activeReport, setActiveReport] = useState<ForensicAnalysisReport | null>(savedReport);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [stage, setStage] = useState<ForensicProgressStage>("INSPECTING_FILE");
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const displayReport = activeReport ?? savedReport;
   const canAnalyze = hasPermission(role, "analysis:run");
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
+
+  useEffect(() => {
+    const video = previewVideoRef.current;
+    if (!video) return;
+    return () => {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [previewUrl]);
+
+  useEffect(
+    () => () => {
+      const controller = abortControllerRef.current;
+      abortControllerRef.current = null;
+      controller?.abort();
+    },
+    [],
+  );
 
   async function executeScan(file: File) {
     if (!canAnalyze) {
       toast.error("Your role does not allow running forensic analysis.");
       return;
     }
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     setError("");
     setSelectedFile(file);
     onSelectedLocalFile?.(file);
@@ -113,40 +122,46 @@ export function ForensicAnalyzerPanel({
       const result = await runBrowserForensicAnalysis(file, (nextStage, pct) => {
         setStage(nextStage);
         setProgress(pct);
-      });
+      }, controller.signal);
+      if (controller.signal.aborted) return;
       setActiveReport(result);
-      toast.success(`On-device scan complete: ${result.overallConfidence}% confidence.`);
+      toast.success("Browser-local sampling complete. The outcome remains inconclusive.");
     } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
       const msg = err instanceof Error ? err.message : "Forensic scan could not complete.";
       setError(msg);
       toast.error(msg);
     } finally {
-      setRunning(false);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        setRunning(false);
+      }
     }
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (file) void executeScan(file);
   }
 
-  async function handleRunSynthetic(variant: "authentic" | "tampered") {
-    if (!canAnalyze) return;
+  function clearSelection() {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setRunning(false);
+    setSelectedFile(null);
+    setActiveReport(null);
+    setProgress(0);
     setError("");
-    setRunning(true);
-    setProgress(5);
-    setStage("INSPECTING_FILE");
-    try {
-      const sampleFile = await generateSyntheticSampleClip(variant);
-      await executeScan(sampleFile);
-    } catch (err) {
-      setRunning(false);
-      toast.error(err instanceof Error ? err.message : "Could not generate synthetic sample.");
-    }
+    onSelectedLocalFile?.(null);
   }
 
   async function handleSaveToCase() {
     if (!displayReport) return;
+    if (!RELATIONAL_WORKFLOW_WRITES_AVAILABLE) {
+      toast.error(WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE);
+      return;
+    }
     setSaving(true);
     try {
       await onSaveReport(displayReport);
@@ -166,13 +181,13 @@ export function ForensicAnalyzerPanel({
           <div>
             <div className="flex items-center gap-2">
               <Cpu className="size-4 text-primary" aria-hidden="true" />
-              <h2 className="text-base font-semibold">Browser-Native Forensic Analyzer</h2>
+              <h2 className="text-base font-semibold">On-Device Signal Sampler</h2>
               <Badge variant="outline" className="font-mono text-[10px] uppercase">
-                Zero-egress
+                Browser-local media
               </Badge>
             </div>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Select a meeting video or audio file (.mp4, .webm, .mov, .wav, .mp3) to run Quality Gate, AV-Sync, rPPG, and fusion diagnostics locally.
+              Raw media is processed locally by this workflow and is not uploaded. Structural checks are not malware scanning; results are exploratory and always inconclusive.
             </p>
           </div>
 
@@ -182,32 +197,12 @@ export function ForensicAnalyzerPanel({
               <span>Analyze local media</span>
               <input
                 type="file"
-                accept="video/mp4,video/webm,video/quicktime,audio/wav,audio/mpeg,audio/webm"
+                accept="video/mp4,video/webm,video/quicktime"
                 className="sr-only"
                 disabled={running || !canAnalyze}
                 onChange={handleFileChange}
               />
             </label>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={running || !canAnalyze}
-              onClick={() => void handleRunSynthetic("authentic")}
-            >
-              <Sparkles className="size-3.5 text-chart-1" aria-hidden="true" />
-              Sample (Authentic)
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={running || !canAnalyze}
-              onClick={() => void handleRunSynthetic("tampered")}
-            >
-              <AlertTriangle className="size-3.5 text-chart-3" aria-hidden="true" />
-              Sample (Anomaly)
-            </Button>
           </div>
         </div>
 
@@ -220,12 +215,33 @@ export function ForensicAnalyzerPanel({
             <Button type="button" variant="ghost" size="sm" onClick={() => void executeScan(selectedFile)}>
               <Play className="size-3.5" aria-hidden="true" /> Re-run scan
             </Button>
+            <Button type="button" variant="outline" size="sm" onClick={clearSelection}>
+              Clear local media
+            </Button>
+          </div>
+        )}
+
+        {previewUrl && (
+          <div className="mt-4 overflow-hidden rounded-lg border border-border bg-black">
+            <video
+              ref={previewVideoRef}
+              src={previewUrl}
+              controls
+              muted
+              playsInline
+              preload="metadata"
+              className="mx-auto max-h-[28rem] w-full"
+              aria-label="Local media preview"
+            />
+            <p className="px-3 py-2 text-[11px] text-white/80">
+              Local preview only. Closing or clearing this selection releases its temporary object URL.
+            </p>
           </div>
         )}
 
         {running && (
-          <div className="mt-5 space-y-2.5 rounded-lg border border-primary/25 bg-primary/5 p-4" role="status">
-            <div className="flex items-center justify-between text-xs">
+          <div className="mt-5 space-y-2.5 rounded-lg border border-primary/25 bg-primary/5 p-4">
+            <div className="flex items-center justify-between gap-3 text-xs" role="status">
               <span className="flex items-center gap-2 font-medium text-foreground">
                 <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden="true" />
                 {STAGE_LABELS[stage]}
@@ -233,6 +249,9 @@ export function ForensicAnalyzerPanel({
               <span className="font-mono text-primary tabular-nums">{progress}%</span>
             </div>
             <Progress value={progress} aria-label="Forensic analysis progress" />
+            <Button type="button" size="sm" variant="outline" onClick={clearSelection}>
+              Cancel analysis
+            </Button>
           </div>
         )}
 
@@ -251,88 +270,128 @@ export function ForensicAnalyzerPanel({
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-mono text-xs text-muted-foreground">{displayReport.reportId}</span>
-                <Badge variant="outline" className={riskBadgeStyle(displayReport.riskLevel)}>
-                  {displayReport.riskLevel.replace("_", " ")}
+                <Badge variant="outline">
+                  Structural check: {displayReport.scanResult.status} · not malware-scanned
                 </Badge>
-                <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-chart-1">
-                  <CheckCircle2 className="size-3" aria-hidden="true" />
-                  Scan: {displayReport.scanResult.status}
-                </span>
+                <Badge variant="secondary">{displayReport.interpretation.outcome}</Badge>
               </div>
-              <h3 className="text-2xl font-semibold tabular-nums">
-                Overall Authenticity Confidence: {displayReport.overallConfidence}%
-              </h3>
-              <p className="max-w-3xl text-sm leading-6 text-muted-foreground">{displayReport.verdictSummary}</p>
+              <h3 className="text-2xl font-semibold">Exploratory measurements only</h3>
+              <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
+                These browser-derived values are not validated forensic findings and must not be used to infer authenticity,
+                identity, or physiological state. Human expert review and validated tools are required.
+              </p>
               <p className="font-mono text-[11px] text-muted-foreground">
                 SHA-256: {displayReport.sha256} · Analyzed {formatTimestamp(displayReport.analyzedAt, { language, timezone })}
               </p>
             </div>
 
             {activeReport && (
-              <Button type="button" disabled={saving} onClick={() => void handleSaveToCase()} className="shrink-0">
+              <Button
+                type="button"
+                disabled={saving || !RELATIONAL_WORKFLOW_WRITES_AVAILABLE}
+                onClick={() => void handleSaveToCase()}
+                className="shrink-0"
+              >
                 {saving ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}
                 Save report to case
               </Button>
             )}
           </div>
+          {!RELATIONAL_WORKFLOW_WRITES_AVAILABLE && activeReport && (
+            <p className="rounded-md border border-chart-2/35 bg-chart-2/10 p-3 text-xs leading-5 text-foreground" role="status">
+              {WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE} The current analysis remains in this browser session only.
+            </p>
+          )}
 
-          {/* Signal Breakdown Cards */}
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-xl border border-border bg-card p-5">
-              <p className="font-mono text-[10px] uppercase text-muted-foreground">Quality Gate</p>
+              <p className="font-mono text-[10px] uppercase text-muted-foreground">Average video luminance</p>
               <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">
-                {displayReport.qualityGate.passed ? "PASS" : "WARN"}
+                {displayReport.measurements.averageLuminance}
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">Mean sampled pixel luminance (0–255).</p>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card p-5">
+              <p className="font-mono text-[10px] uppercase text-muted-foreground">Average frame edge difference</p>
+              <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">
+                {displayReport.measurements.averageFrameEdgeDifference}
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">Mean sampled neighboring-pixel luminance difference.</p>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card p-5">
+              <p className="font-mono text-[10px] uppercase text-muted-foreground">Normalized-window activity correlation</p>
+              <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">
+                {displayReport.measurements.activityCorrelation ?? "N/A"}
               </p>
               <p className="mt-2 text-xs text-muted-foreground">
-                Luminance {displayReport.qualityGate.luminanceScore}/100 · Sharpness{" "}
-                {displayReport.qualityGate.sharpnessScore}/100 · Audio SNR {displayReport.qualityGate.audioSnrDb} dB
+                Pearson correlation by normalized window index only. Source timestamps and track offsets are not aligned; this is not an AV-sync test.
               </p>
             </div>
 
             <div className="rounded-xl border border-border bg-card p-5">
-              <p className="font-mono text-[10px] uppercase text-muted-foreground">AV-Sync & Lip Motion</p>
+              <p className="font-mono text-[10px] uppercase text-muted-foreground">Sampled audio RMS range</p>
               <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">
-                {displayReport.avSync.score}%{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  ({displayReport.avSync.estimatedLagMs >= 0 ? "+" : ""}
-                  {displayReport.avSync.estimatedLagMs}ms)
-                </span>
+                {displayReport.measurements.sampledAudioDynamicRangeDb === null
+                  ? "N/A"
+                  : `${displayReport.measurements.sampledAudioDynamicRangeDb} dB`}
               </p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Status: {displayReport.avSync.status} · Cross-correlation {displayReport.avSync.correlation}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-5">
-              <p className="font-mono text-[10px] uppercase text-muted-foreground">rPPG Vital Coherence</p>
-              <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">
-                {displayReport.rppg.coherenceScore}%{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  (~{displayReport.rppg.pulseBpm} BPM)
-                </span>
-              </p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Status: {displayReport.rppg.status} · Chrominance SNR {displayReport.rppg.snrDb} dB
-              </p>
+              <p className="mt-2 text-xs text-muted-foreground">Approximate max-to-min RMS ratio where audio decoding was available; not SNR.</p>
             </div>
           </div>
 
-          {/* Telemetry Chart */}
+          <section className="rounded-xl border border-border bg-card p-5 sm:p-6" aria-labelledby="quality-heading">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="quality-heading" className="text-sm font-semibold">Technical quality gates</h3>
+              <Badge variant={displayReport.quality.status === "LIMITED" ? "outline" : "secondary"}>
+                {displayReport.quality.status.replaceAll("_", " ")}
+              </Badge>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              Quality warnings describe input suitability only. Missing or weak signals are not evidence of manipulation.
+              Native frame rate and face coverage are not measured. Rule set: {displayReport.quality.rulesVersion}.
+            </p>
+            <ul className="mt-3 space-y-2">
+              {displayReport.quality.findings.map((finding) => (
+                <li key={finding.code} className="flex items-start gap-2 text-xs">
+                  <span className={finding.severity === "WARNING" ? "mt-0.5 size-2 shrink-0 rounded-full bg-chart-2" : "mt-0.5 size-2 shrink-0 rounded-full bg-primary"} aria-hidden="true" />
+                  <span>{finding.message}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 grid gap-2 border-t border-border pt-3 text-xs text-muted-foreground sm:grid-cols-2">
+              <p>AV synchronization: unavailable (not measured)</p>
+              <p>rPPG: unavailable (no face landmarks or validated signal pipeline)</p>
+              <p>Video brightness screen: {displayReport.quality.video.brightness.toLowerCase().replaceAll("_", " ")}</p>
+              <p>
+                Mean sampled frame-to-frame pixel change:{" "}
+                {displayReport.quality.video.averageSampledMotion === null
+                  ? "unavailable"
+                  : `${(displayReport.quality.video.averageSampledMotion * 100).toFixed(2)}% normalized pixel change`}
+              </p>
+              <p>Audio decoded: {displayReport.mediaSpecs.hasAudio ? "available" : "unavailable"}</p>
+              <p>Audio duration: {displayReport.quality.audio.durationSec === null ? "unavailable" : `${displayReport.quality.audio.durationSec.toFixed(2)}s`}</p>
+              <p>Audio clipping sample fraction: {displayReport.quality.audio.clippingSampleFraction === null ? "unavailable" : `${(displayReport.quality.audio.clippingSampleFraction * 100).toFixed(2)}%`}</p>
+              <p>Silent-window fraction: {displayReport.quality.audio.silentWindowFraction === null ? "unavailable" : `${(displayReport.quality.audio.silentWindowFraction * 100).toFixed(1)}%`}</p>
+            </div>
+          </section>
+
           <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
               <div className="flex items-center gap-2">
                 <Waves className="size-4 text-primary" aria-hidden="true" />
-                <h3 className="text-sm font-semibold">Temporal Confidence & AV-Motion Telemetry</h3>
+                <h3 className="text-sm font-semibold">Normalized-window activity comparison</h3>
               </div>
               <span className="font-mono text-[10px] uppercase text-muted-foreground">
-                {displayReport.mediaSpecs.durationSec}s · {displayReport.mediaSpecs.width}x{displayReport.mediaSpecs.height}
+                {displayReport.sampling.sampleCount} windows · {displayReport.mediaSpecs.width}x{displayReport.mediaSpecs.height}
               </span>
             </div>
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={displayReport.timeline} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                  <XAxis dataKey="timestampSec" tickFormatter={(v) => `${v}s`} tick={{ fontSize: 11 }} />
+                  <XAxis dataKey="sampleIndex" tickFormatter={(v) => `W${v}`} tick={{ fontSize: 11 }} />
                   <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
                   <RechartsTooltip
                     contentStyle={{
@@ -344,8 +403,8 @@ export function ForensicAnalyzerPanel({
                   />
                   <Area
                     type="monotone"
-                    dataKey="confidence"
-                    name="Confidence %"
+                    dataKey="audioEnergy"
+                    name="Audio energy (decoder-zero-origin bucket)"
                     stroke="var(--chart-1)"
                     fill="var(--chart-1)"
                     fillOpacity={0.18}
@@ -353,8 +412,8 @@ export function ForensicAnalyzerPanel({
                   />
                   <Area
                     type="monotone"
-                    dataKey="rppgScore"
-                    name="rPPG Coherence %"
+                    dataKey="frameChange"
+                    name="Video frame pixel difference"
                     stroke="var(--chart-4)"
                     fill="var(--chart-4)"
                     fillOpacity={0.1}
@@ -365,26 +424,45 @@ export function ForensicAnalyzerPanel({
             </div>
           </div>
 
-          {/* Evidence Timeline */}
           <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
             <div className="flex items-center gap-2 border-b border-border pb-4">
               <Activity className="size-4 text-primary" aria-hidden="true" />
-              <h3 className="text-sm font-semibold">Evidence Timeline ({displayReport.timeline.length} windows)</h3>
+              <h3 className="text-sm font-semibold">Sample timeline ({displayReport.timeline.length} windows)</h3>
             </div>
             <ol className="divide-y divide-border">
               {displayReport.timeline.map((evt) => (
                 <li key={evt.id} className="flex items-start gap-3.5 py-3.5">
-                  <span className={`mt-1.5 size-2 shrink-0 rounded-full ${severityDotStyle(evt.severity)}`} />
+                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-medium">
-                        <span className="mr-2 font-mono text-xs text-primary">@{evt.timestampSec}s</span>
+                        {previewVideoRef.current ? (
+                          <button
+                            type="button"
+                            className="mr-2 font-mono text-xs text-primary underline-offset-2 hover:underline"
+                            onClick={() => {
+                              if (previewVideoRef.current) {
+                                previewVideoRef.current.pause();
+                                previewVideoRef.current.currentTime = evt.timestampSec;
+                              }
+                            }}
+                            aria-label={`Seek local media to ${evt.timestampSec} seconds`}
+                          >
+                            @{evt.timestampSec}s
+                          </button>
+                        ) : (
+                          <span className="mr-2 font-mono text-xs text-primary">@{evt.timestampSec}s</span>
+                        )}
                         {evt.label}
                       </p>
                       <span className="font-mono text-[10px] uppercase text-muted-foreground">
-                        {evt.severity} · {evt.confidence}% · {evt.avLagMs}ms lag
+                        Audio {evt.audioEnergy === null ? "N/A" : `${evt.audioEnergy}/100`} · Pixel change {evt.frameChange === null ? "N/A" : `${evt.frameChange}/100`}
                       </span>
                     </div>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      Video source time {evt.timestampSec}s · audio bucket time{" "}
+                      {evt.audioTimestampSec === null ? "unavailable" : `${evt.audioTimestampSec}s from decoded zero`}
+                    </p>
                     <p className="mt-1 text-xs text-muted-foreground">{evt.detail}</p>
                   </div>
                 </li>
@@ -395,10 +473,15 @@ export function ForensicAnalyzerPanel({
       ) : (
         <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-card/40 px-6 py-14 text-center">
           <FileVideo2 className="size-8 text-primary" aria-hidden="true" />
-          <h3 className="mt-4 text-base font-semibold">No forensic scan recorded yet</h3>
+          <h3 className="mt-4 text-base font-semibold">No signal sample recorded yet</h3>
           <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">
-            Upload a local meeting recording or run one of the synthetic sample clips above to inspect quality gate, AV-sync, rPPG, and evidence timeline metrics.
+            Upload a local video with audio and video streams to inspect exploratory browser measurements.
           </p>
+          {legacyReportNeedsReview && (
+            <p className="mt-3 max-w-md text-xs leading-5 text-chart-2" role="status">
+              A previously saved report used unsupported authenticity metrics and is hidden. Re-run sampling to create a current report.
+            </p>
+          )}
         </div>
       )}
     </div>
