@@ -1,0 +1,12 @@
+{
+  "asset": "face_landmarker.task",
+  "modelVersion": "google-mediapipe-face-landmarker-float16-1",
+  "source": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+  "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+  "package": "@mediapipe/tasks-vision",
+  "packageVersion": "1.3.0",
+  "packageLicense": "Apache-2.0",
+  "provenanceStatus": "Official Google MediaPipe model asset and package repository",
+  "modelUsage": "Browser-local landmark geometry only; no identity matching or authenticity classification",
+  "assetPolicy": "Keep asset pinned; do not silently substitute latest or unverified model assets"
+}

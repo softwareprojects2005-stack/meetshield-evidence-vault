@@ -6,6 +6,21 @@ import {
   validateFileBeforeUse,
   type MediaScanResult,
 } from "@/lib/security";
+import {
+  awaitWithAbort,
+  calculateFaceFrameDimensions,
+  isAbortError,
+  seekVideoFrame,
+  throwIfAborted,
+  waitForMediaEvent,
+} from "@/lib/forensic/shared-frame-sampling";
+import { FaceSampler } from "@/lib/forensic/face-sampler";
+import {
+  createFaceSamplingResult,
+  createUnavailableFaceObservation,
+  FACE_SAMPLE_COUNT,
+} from "@/lib/forensic/face-sampling";
+import type { FaceSamplingResult } from "@/lib/forensic/face-observation";
 
 export const FORENSIC_ENGINE_VERSION = "MeetShield Browser Signal Sampler v4.0";
 export const QUALITY_RULES_VERSION = "meetshield-quality-gates-v1";
@@ -94,6 +109,7 @@ export type ForensicProgressStage =
   | "CHECKING_MEDIA_LIMITS"
   | "DECODING_MEDIA"
   | "QUALITY_ASSESSMENT"
+  | "FACE_QUALITY_ASSESSMENT"
   | "EVIDENCE_MAPPING"
   | "FINALIZING";
 
@@ -288,69 +304,6 @@ function pearsonCorrelation(a: Array<number | null>, b: Array<number | null>): n
   return denominator < 1e-6 ? null : clamp(numerator / denominator, -1, 1);
 }
 
-function abortError(): Error {
-  const error = new Error("Media analysis was cancelled.");
-  error.name = "AbortError";
-  return error;
-}
-
-function throwIfAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) throw abortError();
-}
-
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === "AbortError";
-}
-
-function waitForMediaEvent(
-  media: HTMLMediaElement,
-  eventName: "loadedmetadata" | "seeked",
-  timeoutMs: number,
-  timeoutMessage: string,
-  signal?: AbortSignal,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    let timer = 0;
-    const cleanup = () => {
-      window.clearTimeout(timer);
-      media.removeEventListener(eventName, handleSuccess);
-      media.removeEventListener("error", handleError);
-      signal?.removeEventListener("abort", handleAbort);
-    };
-    const handleSuccess = () => {
-      cleanup();
-      resolve();
-    };
-    const handleError = () => {
-      cleanup();
-      reject(new Error("Browser media decoder reported an error."));
-    };
-    const handleAbort = () => {
-      cleanup();
-      reject(abortError());
-    };
-
-    media.addEventListener(eventName, handleSuccess, { once: true });
-    media.addEventListener("error", handleError, { once: true });
-    signal?.addEventListener("abort", handleAbort, { once: true });
-    timer = window.setTimeout(() => {
-      cleanup();
-      reject(new Error(timeoutMessage));
-    }, timeoutMs);
-    if (signal?.aborted) handleAbort();
-  });
-}
-
-function awaitWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return promise;
-  if (signal.aborted) return Promise.reject(abortError());
-  return new Promise((resolve, reject) => {
-    const handleAbort = () => reject(abortError());
-    signal.addEventListener("abort", handleAbort, { once: true });
-    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", handleAbort));
-  });
-}
-
 type VideoMetrics = {
   durationSec: number;
   width: number;
@@ -359,6 +312,8 @@ type VideoMetrics = {
   edgeDifferences: number[];
   frameChanges: Array<number | null>;
   timestamps: number[];
+  faceObservations: Array<import("@/lib/forensic/face-observation").FaceObservation>;
+  faceProcessorStatus: "AVAILABLE" | "UNAVAILABLE" | "FAILED" | "CANCELLED";
 };
 
 async function sampleVideoFrames(
@@ -370,6 +325,7 @@ async function sampleVideoFrames(
     height: number;
   }) => Promise<void>,
   signal?: AbortSignal,
+  faceSampler?: FaceSampler,
 ): Promise<VideoMetrics> {
   if (typeof document === "undefined")
     throw new Error("Video analysis is only available in a browser.");
@@ -381,6 +337,8 @@ async function sampleVideoFrames(
   const url = URL.createObjectURL(file);
   let canvas: HTMLCanvasElement | null = null;
   let context: CanvasRenderingContext2D | null = null;
+  let faceCanvas: HTMLCanvasElement | null = null;
+  let faceContext: CanvasRenderingContext2D | null = null;
   let previousFrame: Uint8ClampedArray | null = null;
   video.muted = true;
   video.playsInline = true;
@@ -418,25 +376,28 @@ async function sampleVideoFrames(
     canvas.height = VIDEO_SAMPLE_HEIGHT;
     context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) throw new Error("Canvas context is unavailable for video sampling.");
+    if (faceSampler) {
+      await faceSampler.initialize();
+    }
+    if (faceSampler) {
+      const faceDimensions = calculateFaceFrameDimensions(width, height);
+      faceCanvas = document.createElement("canvas");
+      faceCanvas.width = faceDimensions.width;
+      faceCanvas.height = faceDimensions.height;
+      faceContext = faceCanvas.getContext("2d", { willReadFrequently: true });
+    }
 
     const luminances: number[] = [];
     const edgeDifferences: number[] = [];
     const frameChanges: Array<number | null> = [];
     const timestamps: number[] = [];
+    const faceObservations: VideoMetrics["faceObservations"] = [];
+    const seenActualTimes = new Set<number>();
 
-    for (let index = 0; index < SAMPLE_WINDOWS; index++) {
+    for (let index = 0; index < FACE_SAMPLE_COUNT; index++) {
       throwIfAborted(signal);
-      const targetTime = Math.min(duration - 0.05, (duration * (index + 0.5)) / SAMPLE_WINDOWS);
-      const seeked = waitForMediaEvent(
-        video,
-        "seeked",
-        5000,
-        "Timed out while sampling a video frame.",
-        signal,
-      );
-      video.currentTime = Math.max(0, targetTime);
-      await seeked;
-      throwIfAborted(signal);
+      const targetTime = Math.min(duration - 0.05, (duration * (index + 0.5)) / FACE_SAMPLE_COUNT);
+      const actualTimestampSec = await seekVideoFrame(video, targetTime, signal);
 
       context.drawImage(video, 0, 0, VIDEO_SAMPLE_WIDTH, VIDEO_SAMPLE_HEIGHT);
       const data = context.getImageData(0, 0, VIDEO_SAMPLE_WIDTH, VIDEO_SAMPLE_HEIGHT).data;
@@ -481,6 +442,87 @@ async function sampleVideoFrames(
           : null,
       );
       timestamps.push(Number(targetTime.toFixed(3)));
+
+      if (faceSampler && faceCanvas && faceContext) {
+        faceContext.drawImage(video, 0, 0, faceCanvas.width, faceCanvas.height);
+        const duplicate =
+          !Number.isFinite(actualTimestampSec) ||
+          actualTimestampSec < 0 ||
+          actualTimestampSec > duration ||
+          seenActualTimes.has(actualTimestampSec);
+        if (duplicate) {
+          faceObservations.push(
+            createUnavailableFaceObservation({
+              captureSequence: index,
+              requestedTimestampSec: targetTime,
+              frameWidth: faceCanvas.width,
+              frameHeight: faceCanvas.height,
+              status: "INVALID_TIMESTAMP",
+              failureReason: "The post-seek timestamp was invalid or duplicated.",
+              processorStatus:
+                faceSampler.getStatus() === "FAILED"
+                  ? "FAILED"
+                  : faceSampler.getStatus() === "CANCELLED"
+                    ? "CANCELLED"
+                    : "UNAVAILABLE",
+            }),
+          );
+        } else {
+          seenActualTimes.add(actualTimestampSec);
+          if (faceSampler.getStatus() !== "AVAILABLE") {
+            faceObservations.push(
+              createUnavailableFaceObservation({
+                captureSequence: index,
+                requestedTimestampSec: targetTime,
+                frameWidth: faceCanvas.width,
+                frameHeight: faceCanvas.height,
+                status:
+                  faceSampler.getStatus() === "FAILED"
+                    ? "PROCESSING_UNAVAILABLE"
+                    : "LANDMARKS_UNAVAILABLE",
+                failureReason:
+                  faceSampler.getFailureReason() ?? "Face landmark processing was unavailable.",
+                processorStatus:
+                  faceSampler.getStatus() === "FAILED"
+                    ? "FAILED"
+                    : faceSampler.getStatus() === "CANCELLED"
+                      ? "CANCELLED"
+                      : "UNAVAILABLE",
+              }),
+            );
+          } else if (typeof createImageBitmap !== "undefined") {
+            let bitmap: ImageBitmap | null = null;
+            try {
+              bitmap = await createImageBitmap(faceCanvas);
+              const observation = await faceSampler.processFrame({
+                bitmap,
+                captureSequence: index,
+                requestedTimestampSec: targetTime,
+                actualTimestampSec,
+                frameWidth: faceCanvas.width,
+                frameHeight: faceCanvas.height,
+              });
+              faceObservations.push(observation);
+            } catch (error) {
+              if (isAbortError(error)) throw error;
+              faceObservations.push(
+                createUnavailableFaceObservation({
+                  captureSequence: index,
+                  requestedTimestampSec: targetTime,
+                  frameWidth: faceCanvas.width,
+                  frameHeight: faceCanvas.height,
+                  status: "SAMPLING_FAILED",
+                  failureReason:
+                    error instanceof Error ? error.message : "Face frame processing failed.",
+                  processorStatus: "FAILED",
+                }),
+              );
+            } finally {
+              bitmap?.close();
+            }
+          }
+        }
+      }
       previousFrame?.fill(0);
       previousFrame = new Uint8ClampedArray(data);
     }
@@ -493,6 +535,8 @@ async function sampleVideoFrames(
       edgeDifferences,
       frameChanges,
       timestamps,
+      faceObservations,
+      faceProcessorStatus: faceSampler?.getStatus() ?? "UNAVAILABLE",
     };
   } catch (error) {
     if (isAbortError(error)) throw error;
@@ -507,6 +551,11 @@ async function sampleVideoFrames(
       canvas.width = 0;
       canvas.height = 0;
     }
+    if (faceCanvas) {
+      faceCanvas.width = 0;
+      faceCanvas.height = 0;
+    }
+    faceSampler?.close();
     try {
       video.pause();
       video.removeAttribute("src");
@@ -802,6 +851,7 @@ export async function runBrowserForensicAnalysis(
   file: File,
   onProgress?: (stage: ForensicProgressStage, percent: number) => void,
   signal?: AbortSignal,
+  onFaceSampling?: (result: FaceSamplingResult) => void,
 ): Promise<ForensicAnalysisReport> {
   throwIfAborted(signal);
   onProgress?.("INSPECTING_FILE", 5);
@@ -822,6 +872,7 @@ export async function runBrowserForensicAnalysis(
       sha256 = await computeFileSha256(file, signal);
     },
     signal,
+    onFaceSampling ? new FaceSampler(signal) : undefined,
   );
   throwIfAborted(signal);
   if (!sha256) throw new Error("Media integrity could not be verified.");
@@ -849,6 +900,12 @@ export async function runBrowserForensicAnalysis(
     audioMetrics.energySeries,
     videoMetrics.frameChanges,
   );
+  if (onFaceSampling) {
+    onProgress?.("FACE_QUALITY_ASSESSMENT", 84);
+    onFaceSampling(
+      createFaceSamplingResult(videoMetrics.faceObservations, videoMetrics.faceProcessorStatus),
+    );
+  }
 
   onProgress?.("EVIDENCE_MAPPING", 90);
   const timeline = mapForensicTimeline(

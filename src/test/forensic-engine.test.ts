@@ -124,6 +124,37 @@ afterEach(() => {
 });
 
 describe("browser-local forensic sampling", () => {
+  it("reports unavailable face sampling separately without changing the Phase 1 report outcome", async () => {
+    const mocks = installBrowserMediaMocks();
+    try {
+      const file = new File(
+        [new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])],
+        "sample-with-face-foundation.webm",
+        { type: "video/webm" },
+      );
+      let faceResult: import("@/lib/forensic/face-observation").FaceSamplingResult | undefined;
+      const report = await runBrowserForensicAnalysis(file, undefined, undefined, (result) => {
+        faceResult = result;
+      });
+
+      expect(report.interpretation.outcome).toBe("INCONCLUSIVE");
+      expect(faceResult).toBeDefined();
+      if (!faceResult) throw new Error("Face sampling callback was not invoked.");
+      expect(faceResult.quality.status).toBe("UNAVAILABLE");
+      expect(faceResult.observations).toHaveLength(14);
+      expect(
+        faceResult.observations.every(
+          (observation) =>
+            observation.status === "INVALID_TIMESTAMP" ||
+            observation.status === "LANDMARKS_UNAVAILABLE",
+        ),
+      ).toBe(true);
+      expect(mocks.fetchMock).not.toHaveBeenCalled();
+    } finally {
+      mocks.restore();
+    }
+  });
+
   it("releases the local video URL and canvas after successful sampling without network requests", async () => {
     const mocks = installBrowserMediaMocks();
     try {

@@ -44,15 +44,47 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-function withSecurityHeaders(response: Response): Response {
+function createScriptNonce(): string {
+  return crypto.randomUUID().replaceAll("-", "");
+}
+
+async function withSecurityHeaders(response: Response): Promise<Response> {
   const headers = new Headers(response.headers);
+  const isHtml = headers.get("content-type")?.includes("text/html") ?? false;
+  const scriptNonce = isHtml ? createScriptNonce() : null;
   if (!headers.has("x-content-type-options")) headers.set("x-content-type-options", "nosniff");
   if (!headers.has("x-frame-options")) headers.set("x-frame-options", "DENY");
-  if (!headers.has("referrer-policy")) headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  if (!headers.has("referrer-policy"))
+    headers.set("referrer-policy", "strict-origin-when-cross-origin");
   if (!headers.has("permissions-policy")) {
     headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
   }
-  return new Response(response.body, {
+  if (!headers.has("content-security-policy")) {
+    headers.set(
+      "content-security-policy",
+      [
+        "default-src 'self'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        "object-src 'none'",
+        scriptNonce
+          ? `script-src 'self' 'wasm-unsafe-eval' 'nonce-${scriptNonce}'`
+          : "script-src 'self' 'wasm-unsafe-eval'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "connect-src 'self' blob: data:",
+        "media-src 'self' blob:",
+        "worker-src 'self' blob:",
+      ].join("; "),
+    );
+  }
+  let body: BodyInit | null = response.body;
+  if (isHtml && scriptNonce) {
+    const html = await response.clone().text();
+    body = html.replaceAll("<script", `<script nonce="${scriptNonce}"`);
+  }
+  return new Response(body, {
     status: response.status,
     statusText: response.statusText,
     headers,
@@ -68,10 +100,10 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      return withSecurityHeaders(normalized);
+      return await withSecurityHeaders(normalized);
     } catch (error) {
       console.error(error);
-      return withSecurityHeaders(
+      return await withSecurityHeaders(
         new Response(renderErrorPage(), {
           status: 500,
           headers: { "content-type": "text/html; charset=utf-8" },
