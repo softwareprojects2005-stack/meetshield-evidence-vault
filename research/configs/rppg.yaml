@@ -1,0 +1,24 @@
+protocol_version: "1.0.0"
+status: "PLANNING_ONLY"
+methods: ["GREEN", "CHROM", "POS"]
+preprocessing:
+  detrending: "PRE_REGISTER"
+  bandpass_hz: [0.5, 3.0]
+  spectral_estimator: "WELCH"
+  sample_rate_hz: null
+reference:
+  accepted_types: ["ECG", "PPG", "BVP"]
+  require_synchronized_reference: true
+metrics:
+  - "MAE"
+  - "RMSE"
+  - "PEARSON_CORRELATION"
+  - "BLAND_ALTMAN_BIAS_AND_LIMITS"
+  - "VALID_ESTIMATE_COVERAGE"
+  - "ABSTENTION_RATE"
+grouping:
+  bootstrap_unit: "SUBJECT"
+locked_test: false
+interpretation:
+  pulse_measurement_is_deepfake_label: false
+  poor_quality_is_manipulation_evidence: false

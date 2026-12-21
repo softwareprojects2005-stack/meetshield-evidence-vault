@@ -1,0 +1,341 @@
+{
+  "evaluatedAt": "2026-12-19T10:12:28.638Z",
+  "model": {
+    "id": "aasist-asvspoof2019-la",
+    "source": "https://huggingface.co/SpeechAntiSpoofingBenchmarks/AASIST",
+    "upstream": "https://github.com/clovaai/aasist",
+    "license": "MIT",
+    "sha256": "130e536266b7c537f9a13029e1612a9f392fd1cc827783683b6d1c062a3db5e1",
+    "preprocessing": "16 kHz mono float32 PCM, deterministic pad_fixed 64,600 samples",
+    "runtime": "onnxruntime-web/wasm (numThreads=1, CPU WASM)",
+    "initLatencyMs": 1044.1
+  },
+  "dataset": {
+    "genuineSource": "openslr/librispeech_asr test-clean (cc-by-4.0, speaker-disjoint n=14)",
+    "syntheticSource": "Local Windows System.Speech TTS (n=15); ASVspoof2019 LA dataset excluded due to ODC licensing restrictions",
+    "sampleCount": 29,
+    "genuineCount": 14,
+    "syntheticCount": 15
+  },
+  "metrics": {
+    "threshold": 0.5,
+    "confusionMatrix": {
+      "tp": 15,
+      "tn": 14,
+      "fp": 0,
+      "fn": 0
+    },
+    "precision": 1,
+    "recall": 1,
+    "f1": 1,
+    "falsePositiveRate": 0,
+    "falseNegativeRate": 0,
+    "rocAuc": 1,
+    "prAuc": 1
+  },
+  "latency": {
+    "n": 29,
+    "meanMs": 5241.3,
+    "medianMs": 5021.4,
+    "p95Ms": 10163.5,
+    "minMs": 1140,
+    "maxMs": 14700.6
+  },
+  "limitations": [
+    "Small cross-domain sample (n=29) comparing LibriSpeech clean human speech vs local SAPI TTS.",
+    "Published AASIST out-of-domain benchmarks show substantial EER degradation on compressed/neural TTS outside ASVspoof2019 LA (ASVspoof2021 DF EER 17.04%, InTheWild 43.01%).",
+    "Scores reflect relative uncalibrated model logits and do not perform speaker identification or voiceprint extraction."
+  ],
+  "samples": [
+    {
+      "id": "real_6930-75918-0000",
+      "speakerId": 6930,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -3.7108,
+      "bonafideLogit": 2.1852,
+      "spoofScore": 0.0027,
+      "latencyMs": 11317.9
+    },
+    {
+      "id": "real_1320-122617-0022",
+      "speakerId": 1320,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -1.7945,
+      "bonafideLogit": 0.5129,
+      "spoofScore": 0.0905,
+      "latencyMs": 10163.5
+    },
+    {
+      "id": "real_5639-40744-0013",
+      "speakerId": 5639,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -4.1162,
+      "bonafideLogit": 2.5448,
+      "spoofScore": 0.0013,
+      "latencyMs": 7561.6
+    },
+    {
+      "id": "real_260-123286-0000",
+      "speakerId": 260,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -3.4873,
+      "bonafideLogit": 2.0411,
+      "spoofScore": 0.004,
+      "latencyMs": 6281.2
+    },
+    {
+      "id": "real_7729-102255-0000",
+      "speakerId": 7729,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -2.3282,
+      "bonafideLogit": 1.1773,
+      "spoofScore": 0.0292,
+      "latencyMs": 6890.4
+    },
+    {
+      "id": "real_2094-142345-0000",
+      "speakerId": 2094,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -2.1672,
+      "bonafideLogit": 0.809,
+      "spoofScore": 0.0485,
+      "latencyMs": 7799.1
+    },
+    {
+      "id": "real_3575-170457-0000",
+      "speakerId": 3575,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -3.0352,
+      "bonafideLogit": 1.7766,
+      "spoofScore": 0.0081,
+      "latencyMs": 7551.1
+    },
+    {
+      "id": "real_7127-75947-0024",
+      "speakerId": 7127,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -5.7412,
+      "bonafideLogit": 3.617,
+      "spoofScore": 0.0001,
+      "latencyMs": 8909.6
+    },
+    {
+      "id": "real_2961-960-0003",
+      "speakerId": 2961,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -3.4248,
+      "bonafideLogit": 1.8661,
+      "spoofScore": 0.005,
+      "latencyMs": 9436.7
+    },
+    {
+      "id": "real_8463-287645-0007",
+      "speakerId": 8463,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -4.2769,
+      "bonafideLogit": 2.6242,
+      "spoofScore": 0.001,
+      "latencyMs": 6349.5
+    },
+    {
+      "id": "real_8230-279154-0000",
+      "speakerId": 8230,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -2.846,
+      "bonafideLogit": 1.6507,
+      "spoofScore": 0.011,
+      "latencyMs": 8728.9
+    },
+    {
+      "id": "real_7176-92135-0000",
+      "speakerId": 7176,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -4.5925,
+      "bonafideLogit": 2.9134,
+      "spoofScore": 0.0005,
+      "latencyMs": 14700.6
+    },
+    {
+      "id": "real_1995-1826-0000",
+      "speakerId": 1995,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -1.0634,
+      "bonafideLogit": 0.4102,
+      "spoofScore": 0.1864,
+      "latencyMs": 7037.4
+    },
+    {
+      "id": "real_1284-1181-0000",
+      "speakerId": 1284,
+      "label": 0,
+      "origin": "openslr/librispeech_asr test-clean (cc-by-4.0)",
+      "spoofLogit": -2.8093,
+      "bonafideLogit": 1.5002,
+      "spoofScore": 0.0133,
+      "latencyMs": 1435.5
+    },
+    {
+      "id": "tts_sapi_1",
+      "speakerId": "sapi-rate--2",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 2.913,
+      "bonafideLogit": -3.3358,
+      "spoofScore": 0.9981,
+      "latencyMs": 1522.8
+    },
+    {
+      "id": "tts_sapi_2",
+      "speakerId": "sapi-rate--1",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 1.5385,
+      "bonafideLogit": -2.2993,
+      "spoofScore": 0.9789,
+      "latencyMs": 1743
+    },
+    {
+      "id": "tts_sapi_3",
+      "speakerId": "sapi-rate-0",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 3.2675,
+      "bonafideLogit": -3.465,
+      "spoofScore": 0.9988,
+      "latencyMs": 1205.4
+    },
+    {
+      "id": "tts_sapi_4",
+      "speakerId": "sapi-rate-1",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 3.5475,
+      "bonafideLogit": -3.7233,
+      "spoofScore": 0.9993,
+      "latencyMs": 1140
+    },
+    {
+      "id": "tts_sapi_5",
+      "speakerId": "sapi-rate-2",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 2.4935,
+      "bonafideLogit": -2.9053,
+      "spoofScore": 0.9955,
+      "latencyMs": 1843.9
+    },
+    {
+      "id": "tts_sapi_6",
+      "speakerId": "sapi-rate--2",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 0.7977,
+      "bonafideLogit": -1.4718,
+      "spoofScore": 0.9063,
+      "latencyMs": 1633.1
+    },
+    {
+      "id": "tts_sapi_7",
+      "speakerId": "sapi-rate--1",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 2.2918,
+      "bonafideLogit": -2.8391,
+      "spoofScore": 0.9941,
+      "latencyMs": 1445.8
+    },
+    {
+      "id": "tts_sapi_8",
+      "speakerId": "sapi-rate-0",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 2.8398,
+      "bonafideLogit": -3.2773,
+      "spoofScore": 0.9978,
+      "latencyMs": 1471.9
+    },
+    {
+      "id": "tts_sapi_9",
+      "speakerId": "sapi-rate-1",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 5.1278,
+      "bonafideLogit": -5.1212,
+      "spoofScore": 1,
+      "latencyMs": 1453.2
+    },
+    {
+      "id": "tts_sapi_10",
+      "speakerId": "sapi-rate-2",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 4.5828,
+      "bonafideLogit": -4.8576,
+      "spoofScore": 0.9999,
+      "latencyMs": 1328.6
+    },
+    {
+      "id": "tts_sapi_11",
+      "speakerId": "sapi-rate--2",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 0.7977,
+      "bonafideLogit": -1.4718,
+      "spoofScore": 0.9063,
+      "latencyMs": 3445.6
+    },
+    {
+      "id": "tts_sapi_12",
+      "speakerId": "sapi-rate--1",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 2.2918,
+      "bonafideLogit": -2.8391,
+      "spoofScore": 0.9941,
+      "latencyMs": 5021.4
+    },
+    {
+      "id": "tts_sapi_13",
+      "speakerId": "sapi-rate-0",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 2.8398,
+      "bonafideLogit": -3.2773,
+      "spoofScore": 0.9978,
+      "latencyMs": 5104.8
+    },
+    {
+      "id": "tts_sapi_14",
+      "speakerId": "sapi-rate-1",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 5.1278,
+      "bonafideLogit": -5.1212,
+      "spoofScore": 1,
+      "latencyMs": 4813.3
+    },
+    {
+      "id": "tts_sapi_15",
+      "speakerId": "sapi-rate-2",
+      "label": 1,
+      "origin": "Windows System.Speech local concatenative/parametric TTS",
+      "spoofLogit": 4.5828,
+      "bonafideLogit": -4.8576,
+      "spoofScore": 0.9999,
+      "latencyMs": 4663.4
+    }
+  ]
+}

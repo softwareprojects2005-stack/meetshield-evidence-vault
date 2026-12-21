@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "meetshield-cross-browser-source-clock-evaluation-v1",
+  "evaluationDate": "2026-12-09",
+  "candidate": {
+    "name": "mediabunny",
+    "version": "1.66.5",
+    "license": "MPL-2.0"
+  },
+  "fixtures": {
+    "tool": "FFmpeg/ffprobe 9.1",
+    "count": 7,
+    "status": "reused unchanged from source-clock fixture-spec.json",
+    "repeatRunsPerBrowser": 2
+  },
+  "browsers": [
+    {
+      "id": "windows-chrome-158-launch",
+      "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "reportedUserAgent": "Chrome/158.0.0.0 with Edg/158.0.0.0 suffix",
+      "aac": "SUPPORTED",
+      "opus": "SUPPORTED",
+      "vp9": "SUPPORTED",
+      "h264": "SUPPORTED",
+      "pcmS16": "SUPPORTED",
+      "overallMappingEstablished": false,
+      "fixtureSummary": {
+        "pass": 1,
+        "fail": 6,
+        "abstained": 0
+      }
+    },
+    {
+      "id": "windows-edge-158-launch",
+      "executable": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "reportedUserAgent": "Chrome/158.0.0.0 Edg/158.0.0.0",
+      "aac": "SUPPORTED",
+      "opus": "SUPPORTED",
+      "vp9": "SUPPORTED",
+      "h264": "SUPPORTED",
+      "pcmS16": "SUPPORTED",
+      "overallMappingEstablished": false,
+      "fixtureSummary": {
+        "pass": 1,
+        "fail": 6,
+        "abstained": 0
+      }
+    },
+    {
+      "id": "playwright-chromium-140",
+      "reportedUserAgent": "HeadlessChrome/140.0.0.0",
+      "aac": "UNSUPPORTED",
+      "opus": "SUPPORTED",
+      "vp9": "SUPPORTED",
+      "h264": "UNSUPPORTED",
+      "pcmS16": "SUPPORTED",
+      "overallMappingEstablished": false,
+      "fixtureSummary": {
+        "pass": 1,
+        "fail": 3,
+        "abstained": 3
+      }
+    }
+  ],
+  "verifiedObservations": {
+    "aacMp4": {
+      "trackStartSec": 1.2286666666666666,
+      "packetStartSec": 1.2286666666666666,
+      "decodedStartSec": 1.2286666666666666,
+      "decodedEndSec": 3.255333333333333,
+      "expectedSyntheticStartSec": 1.25,
+      "expectedSyntheticEndSec": 3.25,
+      "decodedStartErrorSec": -0.021333333333333426,
+      "decodedEndErrorSec": 0.00533333333333319,
+      "declaredStartToleranceSec": 0.000041666666666666665,
+      "status": "FAIL",
+      "interpretation": "Packet PTS was exposed but did not prove the presented first decoded AAC sample after MP4 edit-list/priming handling."
+    },
+    "opusMatroska": {
+      "firstPacketSec": 1.244,
+      "decodedStartSec": 1.2505,
+      "decodedEndSec": 3.264,
+      "expectedSyntheticStartSec": 1.25,
+      "expectedSyntheticEndSec": 3.25,
+      "decodedStartErrorSec": 0.0005,
+      "decodedEndErrorSec": 0.014,
+      "status": "FAIL",
+      "interpretation": "First presented-sample timing passed in 158 builds, but end timing and the complete source-clock claim failed."
+    },
+    "opusGap": {
+      "ffprobeGapSec": 0.512,
+      "observedDecodedStartSec": -0.0005,
+      "observedDecodedEndSec": 2.493,
+      "observedInternalGaps": [],
+      "status": "FAIL",
+      "interpretation": "Opus gap metadata and the 512 ms discontinuity were not reproducibly preserved as a bounded decoded timeline."
+    },
+    "wavPcm": {
+      "timeline": "file-relative 0-2 seconds",
+      "durationErrorSec": 0.00006009070294784452,
+      "toleranceSec": 0.00008517573696145125,
+      "status": "PASS",
+      "interpretation": "Short PCM resampling passed but is not proof of an absolute media or recording clock."
+    },
+    "truncatedMp4": {
+      "aacObservedEndSec": 2.5726666666666667,
+      "h264ObservedEndSec": 2.6,
+      "status": "FAIL",
+      "interpretation": "Incomplete media coverage was exposed in the 158 builds and safely failed the end-coverage check."
+    }
+  },
+  "timing": {
+    "chrome158AndEdge158": "about 14.1-63 ms per synthetic fixture, based on two runs",
+    "chromium140": "measured 9.1-26 ms for exposed runs",
+    "limitations": "Short-fixture headless measurements only; peak memory and long-duration resource behavior were not measured."
+  },
+  "negativeControls": {
+    "missingTimestamp": "ABSTAINED",
+    "nonFiniteTimestamp": "ABSTAINED",
+    "inconsistentTimelineOrder": "ABSTAINED"
+  },
+  "productionImpact": {
+    "dependencyAdded": false,
+    "evidenceSchemaChanged": false,
+    "phase1ReportChanged": false,
+    "avSyncImplemented": false,
+    "audioOrigin": "UNSPECIFIED"
+  },
+  "gate": {
+    "reliableSourceClockMapping": false,
+    "avSynchronizationReady": false,
+    "reason": "AAC edit-list/priming origin, Opus end/gap coverage, truncated inputs and older-browser codec support remain unresolved across the tested matrix."
+  }
+}

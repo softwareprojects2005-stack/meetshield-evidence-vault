@@ -1,0 +1,17 @@
+protocol_version: "1.0.0"
+status: "BLOCKED_UNTIL_MODALITY_VALIDATION"
+method: "LOGISTIC_REGRESSION_LATE_FUSION"
+inputs:
+  require_independent_modality_validation: true
+  include_calibrated_outputs: true
+  include_quality_and_coverage: true
+  include_availability_indicators: true
+  include_provenance_and_uncertainty: true
+  encode_missing_as_zero: false
+evaluation:
+  compare_to_strongest_single_modality: true
+  modality_ablation_required: true
+  locked_test_required: true
+  no_tuning_on_locked_test: true
+interpretation:
+  authenticity_verdict: false

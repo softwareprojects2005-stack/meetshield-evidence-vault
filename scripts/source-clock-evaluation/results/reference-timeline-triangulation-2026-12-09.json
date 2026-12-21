@@ -1,0 +1,156 @@
+{
+  "schemaVersion": "meetshield-reference-timeline-triangulation-v1",
+  "evaluationDate": "2026-12-09",
+  "tools": {
+    "ffmpeg": "FFmpeg 9.1",
+    "ffprobe": "FFprobe 9.1",
+    "mediabunny": "1.66.5",
+    "browser": "Chrome/158.0.8127.108"
+  },
+  "predeclared": {
+    "aacExpectedRawSamples": 96000,
+    "aacOffsetExpectedDurationSec": 2.0266666666666666,
+    "opusOffsetExpectedRawSamples": 96000,
+    "opusGapExpectedPacketGapSec": 0.512,
+    "opusGapExpectedQuantizationGapSec": 0.001,
+    "aacTolerances": "existing fixture declaration",
+    "opusTolerances": "existing fixture declaration"
+  },
+  "aac": {
+    "zeroOffsetControl": {
+      "sha256": "EFE05E6E87A65BB0B522724AA175705DE936A28E7DD885A8E5CA952C0E114CDF",
+      "streamStartSec": 0,
+      "initialPaddingSamples": 1024,
+      "firstPacketPtsSec": -0.02133333333333333,
+      "firstPacketSkipSamples": 1024,
+      "firstDecodedFramePtsSec": 0,
+      "lastDecodedFrameNbSamples": 768,
+      "lastPacketDiscardPadding": 256,
+      "ffmpegReferenceRawSamples": 96000,
+      "ffprobePresentedFrameSamples": "first 1024, final 768",
+      "finding": "A zero-offset AAC control establishes explicit priming metadata and final discard trimming."
+    },
+    "offsetControl": {
+      "sha256": "BE0DD13CC243EF22F9B0E8AF1DBD9C402E6B13519A74F2B81A2B556BE7D6FF26",
+      "requestedOffsetSec": 1.25,
+      "ffprobeStreamStartSec": 1.2286666666666666,
+      "ffprobeFirstPacketPtsSec": 1.2286666666666666,
+      "ffprobeInitialPaddingSamples": 0,
+      "ffprobeFirstPacketSkipSamples": 0,
+      "ffmpegReferenceRawSamples": 97280,
+      "ffprobeStreamDurationSec": 2.0266666666666666,
+      "finding": "An independently generated AAC offset control reproduces the 21.333 ms discrepancy and omits explicit priming metadata."
+    },
+    "existingFixture": {
+      "sha256": "0b4c33dc2b1abed725fb26f7f1e05b472faa6f438e6414860e6875169196eb3b",
+      "streamStartSec": 1.2286666666666666,
+      "firstPacketPtsSec": 1.2286666666666666,
+      "firstDecodedFrameNbSamples": 1024,
+      "lastDecodedFramePtsSec": 3.234,
+      "ffmpegReferenceRawSamples": 97280,
+      "mediabunnyDecodedStartSec": 1.2286666666666666,
+      "mediabunnyDecodedEndSec": 3.255333333333333,
+      "browserRepeatRuns": 2,
+      "finding": "FFmpeg reference decoding, ffprobe, and Mediabunny agree on packet/frame counts and 1.228667 s packet timing. They disagree with the requested synthetic presentation onset 1.25 s."
+    },
+    "verifiedCause": "The existing AAC discrepancy is reproduced by an isolated AAC MP4 offset control. FFmpeg muxing places the first packet at 1.228667 s and does not expose 1024-sample skip metadata in that construction. It is fixture/mux construction evidence, not proof that every MP4/AAC browser implementation has the same behavior.",
+    "unresolved": "Whether a compliant edit-list interpretation should present the first sample at 1.25 s still requires an independent ISO-BMFF parser and explicit AAC priming fixture."
+  },
+  "opus": {
+    "zeroOffsetControl": {
+      "sha256": "765566EF7C2FFA87C2A31F53818C8A23A4F71681E2D88B6A2DF2E727C700BF63",
+      "streamStartSec": 0,
+      "initialPaddingSamples": 312,
+      "firstPacketPtsSec": -0.007,
+      "firstPacketSkipSamples": 312,
+      "firstDecodedFramePtsSec": 0,
+      "firstDecodedFrameNbSamples": 648,
+      "lastPacketPtsSec": 2.994,
+      "lastPacketDurationSec": 0.007,
+      "lastPacketDiscardPadding": 648,
+      "lastDecodedFramePtsSec": 2.994,
+      "lastDecodedFrameNbSamples": 312,
+      "ffmpegReferenceRawSamples": 144000,
+      "finding": "The clean Opus control establishes 312-sample pre-skip and 648-sample end discard metadata."
+    },
+    "gapControl": {
+      "sha256": "0E9A37E3D013D5D68DF4450703FDC39644BD0B43795F419E4AFE096C7E397AA",
+      "packetGapSec": 0.512,
+      "quantizationGapSec": 0.001,
+      "ffmpegReferenceRawSamples": 119424,
+      "ffmpegReferenceDurationSec": 2.488,
+      "mediabunnyDecodedStartSec": -0.0005,
+      "mediabunnyDecodedEndSec": 2.493,
+      "mediabunnyObservedInternalGaps": [],
+      "finding": "FFprobe and isolated FFmpeg reference decoding show the 512 ms packet gap and a 2.488 s decoded duration. Mediabunny browser output reports continuous segments and a 2.493 s end."
+    },
+    "existingOffsetFixture": {
+      "sha256": "2c4f5fb3af32ca5376d623eb943fcab06f7bc6f9845860c0cf859b7a62f32c29",
+      "streamStartSec": 1.251,
+      "firstPacketPtsSec": 1.244,
+      "firstPacketSkipSamples": 312,
+      "firstDecodedFramePtsSec": 1.251,
+      "firstDecodedFrameNbSamples": 648,
+      "lastDecodedFramePtsSec": 3.244,
+      "lastDecodedFrameNbSamples": 312,
+      "ffmpegReferenceRawSamples": 96000,
+      "mediabunnyFirstSegment": {
+        "timestampSec": 1.2505,
+        "durationSec": 0.0135,
+        "nbSamples": 648
+      },
+      "mediabunnyLastSegment": {
+        "timestampSec": 3.244,
+        "durationSec": 0.02,
+        "nbSamples": 960
+      },
+      "mediabunnyDecodedEndSec": 3.264,
+      "finding": "FFprobe and FFmpeg agree on 312-sample pre-skip and final 312-sample presentation. Mediabunny treats the final segment as a full 960-sample/20 ms buffer."
+    },
+    "verifiedCause": "No decoded 512 ms gap is exposed by Mediabunny AudioBufferSink despite independent FFprobe and FFmpeg packet/output evidence. The 14 ms final Opus end discrepancy is attributable to the tested candidate assigning a full packet duration to the final decoded segment.",
+    "unresolved": "Whether the browser decoder itself preserves the Opus gap but the candidate sink masks it, or whether demuxing removes it before WebCodecs, was not isolated.",
+    "browserApiLimitationUnverified": true
+  },
+  "truncatedMedia": {
+    "aacTruncatedSha256": "14154 bytes fixture",
+    "verifiedFinding": "The existing truncated MP4 yields incomplete AAC/H.264 coverage and is represented in browser output as partial end times rather than parser failure.",
+    "failClosed": "The evaluator preserves failure/abstention and does not fabricate missing coverage."
+  },
+  "perLayer": [
+    {
+      "layer": "fixture-mux",
+      "aac": "DISCREPANT: requested 1.25 s becomes 1.228667 s packet/start metadata",
+      "opus": "VERIFIED: gap packets and 312-sample priming survive ffprobe",
+      "gap": "VERIFIED: 512 ms plus 1 ms quantization gap"
+    },
+    {
+      "layer": "ffprobe",
+      "aac": "PACKET-TIMESTAMP AND EDIT-LIST OBSERVATION MATCHES FFMEPG REFERENCE",
+      "opus": "PACKETS AND FINAL 312-SAMPLE FRAME MATCH FFMEPG REFERENCE",
+      "gap": "GAPS PRESENT"
+    },
+    {
+      "layer": "ffmpeg-reference",
+      "aac": "97280 raw samples for existing and isolated offset fixtures",
+      "opus": "96000 raw samples for offset fixture; 119424 raw samples for gap fixture",
+      "gap": "2.488 s raw duration"
+    },
+    {
+      "layer": "mediabunny",
+      "aac": "REPRODUCES FFPROBE START AND RAW-REFERENCE COUNT",
+      "opus": "FIRST START CLOSE; FINAL 20 ms SEGMENT AND GAP LOST",
+      "gap": "CONTINUOUS SEGMENTS"
+    },
+    {
+      "layer": "browser",
+      "aac": "SAME 1.228667 START AND 3.255333 END",
+      "opus": "SAME 1.2505 START, 3.264 END, AND NO INTERNAL GAP",
+      "independence": "Two same-browser runs repeat; CDP identity is Chrome/158.0.8127.108"
+    }
+  ],
+  "gate": {
+    "reliableSourceClockMappingEstablished": false,
+    "reason": "AAC fixture/mux metadata and presented edit semantics remain unresolved; Opus final trim and gap propagation differ across candidate sink and independent FFmpeg reference.",
+    "separateAVSyncReadiness": false
+  }
+}

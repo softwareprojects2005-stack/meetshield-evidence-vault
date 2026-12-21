@@ -83,7 +83,8 @@ describe("Signal sampling, retention expiry, and PDF dossier generation", () => 
           {
             code: "BASIC_TECHNICAL_CHECKS_PASSED",
             severity: "INFO",
-            message: "Basic technical screening thresholds passed; this is not forensic validation or evidence of authenticity.",
+            message:
+              "Basic technical screening thresholds passed; this is not forensic validation or evidence of authenticity.",
           },
         ],
         audio: {
@@ -103,18 +104,21 @@ describe("Signal sampling, retention expiry, and PDF dossier generation", () => 
         rulesVersion: "meetshield-quality-gates-v1",
         audioVideoSynchronization: {
           status: "UNAVAILABLE",
-          reason: "No validated mouth-motion/audio alignment method or trustworthy decoded track-offset mapping is available.",
+          reason:
+            "No validated mouth-motion/audio alignment method or trustworthy decoded track-offset mapping is available.",
         },
         rPPG: {
           status: "UNAVAILABLE",
-          reason: "No face-landmark detector or validated face-region physiological-signal pipeline is available.",
+          reason:
+            "No face-landmark detector or validated face-region physiological-signal pipeline is available.",
         },
         limitations: ["Exploratory measurements only."],
       },
       sampling: {
         sampleCount: 1,
         videoTimestampBasis: "HTMLVideoElement media timeline.",
-        audioTimestampBasis: "Decoded audio is bucketed from zero; container track offsets are unverified.",
+        audioTimestampBasis:
+          "Decoded audio is bucketed from zero; container track offsets are unverified.",
         activityCorrelationBasis: "Equal normalized window indices only.",
       },
       measurements: {
@@ -309,5 +313,145 @@ describe("Signal sampling, retention expiry, and PDF dossier generation", () => 
     expect(bundle.retention.autoPurgedAt).toBeNull();
     expect(storageMock.remove).not.toHaveBeenCalled();
     storageMock.download.mockReset();
+  });
+
+  it("includes browser-session report and meetshield-evidence-v1 counts without overlapping timeline timestamps", async () => {
+    const { createFaceSamplingResult } = await import("@/lib/forensic/face-sampling");
+    const { createFaceEvidenceBundle } = await import("@/lib/forensic/face-evidence-adapter");
+    const sessionBundle = createFaceEvidenceBundle(createFaceSamplingResult([], "UNAVAILABLE"));
+    const sessionReport: ForensicAnalysisReport = {
+      reportId: "FR-SESSION99",
+      analyzedAt: "2026-12-11T10:00:00.000Z",
+      engineVersion: "MeetShield Browser Signal Sampler v4.0",
+      processingMode: "ON_DEVICE_BROWSER",
+      fileName: "session-clip.webm",
+      fileSizeBytes: 2048,
+      mimeType: "video/webm",
+      sha256: "f".repeat(64),
+      scanResult: {
+        status: "CLEAN",
+        sha256: "f".repeat(64),
+        detectedFormat: "WEBM",
+        mimeType: "video/webm",
+        sizeBytes: 2048,
+        checkedAt: "2026-12-11T10:00:00.000Z",
+        scannerEngine: "meetshield-structural-inspection-v2",
+      },
+      mediaSpecs: {
+        durationSec: 4,
+        width: 320,
+        height: 240,
+        hasAudio: true,
+        hasVideo: true,
+        frameRate: null,
+      },
+      quality: {
+        status: "LIMITED",
+        rulesVersion: "meetshield-quality-gates-v1",
+        findings: [],
+        audio: { durationSec: 4, clippingSampleFraction: 0, silentWindowFraction: 0 },
+        video: {
+          brightness: "WITHIN_SCREENING_RANGE",
+          averageSampledMotion: 0.05,
+          faceCoverage: null,
+          frameRate: null,
+        },
+      },
+      interpretation: {
+        outcome: "INCONCLUSIVE",
+        rulesVersion: "meetshield-quality-gates-v1",
+        audioVideoSynchronization: { status: "UNAVAILABLE", reason: "Unavailable." },
+        rPPG: { status: "UNAVAILABLE", reason: "Unavailable." },
+        limitations: ["Exploratory only."],
+      },
+      sampling: {
+        sampleCount: 1,
+        videoTimestampBasis: "HTMLVideoElement media timeline.",
+        audioTimestampBasis: "Decoded-buffer-relative.",
+        activityCorrelationBasis: "Normalized indices only.",
+      },
+      measurements: {
+        averageLuminance: 90,
+        averageFrameEdgeDifference: 1.5,
+        sampledAudioDynamicRangeDb: 12,
+        activityCorrelation: 0.25,
+      },
+      timeline: [
+        {
+          id: "sample-1",
+          sampleIndex: 1,
+          timestampSec: 0.75,
+          audioTimestampSec: 0.7,
+          label: "Exploratory media sample",
+          audioEnergy: 40,
+          frameChange: 10,
+          detail: "Exploratory values.",
+        },
+      ],
+    };
+
+    const { blob } = await generateForensicPdfBlob({
+      caseRecord: {
+        id: "11111111-1111-1111-1111-111111111111",
+        owner_id: "22222222-2222-2222-2222-222222222222",
+        title: "Session Export Check",
+        source_context: "Verify session report and evidence summary.",
+        status: "OPEN",
+        created_at: "2026-12-11T09:00:00.000Z",
+        updated_at: "2026-12-11T10:00:00.000Z",
+      },
+      caseReference: "MS-11111111",
+      vault: {
+        forensicReport: null,
+        legacyForensicReport: false,
+        retention: {
+          policy: "ZERO_RETENTION",
+          legalHoldReason: "",
+          expiresAt: null,
+          retainedMediaPath: null,
+          retainedMediaName: null,
+          retainedMediaBytes: 0,
+          retainedMediaSha256: null,
+          scanStatus: "NOT_RETAINED",
+          updatedAt: "2026-12-11T10:00:00.000Z",
+          autoPurgedAt: null,
+        },
+        decisions: [],
+        auditTrail: [],
+      },
+      sessionReport,
+      sessionEvidenceBundle: sessionBundle,
+      investigator: {
+        name: "Alex Mercer",
+        email: "alex@meetshield.test",
+        role: "LEAD_INVESTIGATOR",
+        badgeId: "INV-222222",
+        language: "en",
+        timezone: "UTC",
+      },
+    });
+
+    const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error ?? new Error("Failed to read PDF blob"));
+      reader.readAsArrayBuffer(blob);
+    });
+    const pdfText = new TextDecoder().decode(new Uint8Array(buffer));
+    expect(pdfText).toContain("FR-SESSION99");
+    expect(pdfText).toContain("Browser-session only");
+    expect(pdfText).toContain("meetshield-evidence-v1");
+    expect(pdfText).toContain("V 0.75s / A 0.7s");
+    const firstTrace = sessionBundle.ruleTraces[0];
+    const firstEvidence = sessionBundle.evidence[0];
+    expect(firstTrace).toBeDefined();
+    expect(firstEvidence).toBeDefined();
+    if (!firstTrace || !firstEvidence) throw new Error("Expected face evidence and rule trace.");
+    expect(pdfText).toContain(`Rule ${firstTrace.ruleId} v${firstTrace.ruleVersion}`);
+    const rationalePrefix = firstTrace.explanation.split(" ").slice(0, 3).join(" ");
+    expect(pdfText).toContain(rationalePrefix);
+    expect(pdfText).toContain(firstEvidence.method.id);
+    expect(pdfText).toContain(firstEvidence.engine.version);
+    expect(pdfText).not.toContain("(0.75s) Tj");
   });
 });

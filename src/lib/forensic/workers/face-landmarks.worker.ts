@@ -35,6 +35,9 @@ type WorkerResponse =
   | { kind: "closed"; requestId: string };
 
 let landmarker: FaceLandmarker | null = null;
+let initializationPromise: Promise<void> | null = null;
+let initializationGeneration = 0;
+let closeRequested = false;
 
 const EXPECTED_LANDMARK_COUNT = 478;
 
@@ -168,29 +171,65 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const request = event.data;
   try {
     if (request.kind === "init") {
-      const vision = await FilesetResolver.forVisionTasks(request.wasmRoot, true);
-      landmarker = await FaceLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: request.modelAssetPath },
-        runningMode: "IMAGE",
-        numFaces: 5,
-        outputFaceBlendshapes: false,
-        outputFacialTransformationMatrixes: false,
-        minFaceDetectionConfidence: 0.5,
-        minFacePresenceConfidence: 0.5,
-        minTrackingConfidence: 0.5,
-      });
-      const response: WorkerResponse = { kind: "initialized", requestId: request.requestId };
-      self.postMessage(response);
+      const generation = ++initializationGeneration;
+      initializationPromise = (async () => {
+        let candidate: FaceLandmarker | null = null;
+        try {
+          const vision = await FilesetResolver.forVisionTasks(request.wasmRoot, true);
+          if (closeRequested || generation !== initializationGeneration) return;
+          candidate = await FaceLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: request.modelAssetPath },
+            runningMode: "IMAGE",
+            numFaces: 5,
+            outputFaceBlendshapes: false,
+            outputFacialTransformationMatrixes: false,
+            minFaceDetectionConfidence: 0.5,
+            minFacePresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5,
+          });
+          if (closeRequested || generation !== initializationGeneration) {
+            candidate.close();
+            return;
+          }
+          landmarker = candidate;
+          const response: WorkerResponse = { kind: "initialized", requestId: request.requestId };
+          self.postMessage(response);
+        } catch (error) {
+          if (!closeRequested && generation === initializationGeneration) {
+            const response: WorkerResponse = {
+              kind: "error",
+              requestId: request.requestId,
+              message:
+                error instanceof Error ? error.message : "Face processor initialization failed.",
+            };
+            self.postMessage(response);
+          }
+        }
+      })();
+      await initializationPromise;
       return;
     }
     if (request.kind === "close") {
+      closeRequested = true;
+      initializationGeneration++;
       landmarker?.close();
       landmarker = null;
       const response: WorkerResponse = { kind: "closed", requestId: request.requestId };
       self.postMessage(response);
       return;
     }
+    if (closeRequested) {
+      request.bitmap.close();
+      const response: WorkerResponse = {
+        kind: "error",
+        requestId: request.requestId,
+        message: "The face processor is closing.",
+      };
+      self.postMessage(response);
+      return;
+    }
     if (!landmarker) {
+      request.bitmap.close();
       const response: WorkerResponse = {
         kind: "error",
         requestId: request.requestId,

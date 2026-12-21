@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { getRoleMeta, hasPermission, normalizeUserRole, USER_ROLES } from "@/lib/rbac";
 import { roleFromAppMetadata } from "@/lib/preferences";
 import { requireClaimPermission, roleFromVerifiedClaims } from "@/lib/authorization";
+import { authErrorMessage } from "@/lib/auth-errors";
 import {
   CaseInputSchema,
   MAX_MEDIA_BYTES,
@@ -14,6 +15,23 @@ import {
   sanitizeStorageFilename,
   validateFileBeforeUse,
 } from "@/lib/security";
+
+describe("Authentication error mapping", () => {
+  it("shows actionable email and provider failures", () => {
+    expect(
+      authErrorMessage(
+        { code: "invalid_credentials", message: "Invalid login credentials" },
+        "Could not sign in.",
+      ),
+    ).toBe("The email or password is incorrect.");
+    expect(
+      authErrorMessage(
+        { code: "email_not_allowed", message: "Email address is not allowed" },
+        "Could not create account.",
+      ),
+    ).toContain("valid email address");
+  });
+});
 
 describe("RBAC permissions", () => {
   it("defaults unknown roles to the least-privileged Analyst role", () => {
@@ -35,9 +53,9 @@ describe("RBAC permissions", () => {
     expect(() =>
       requireClaimPermission({ app_metadata: { role: "UNKNOWN_ROLE" } }, "media:delete"),
     ).toThrow(/not authorized/i);
-    expect(() =>
-      requireClaimPermission({ app_metadata: {} }, "analysis:run"),
-    ).toThrow(/not authorized/i);
+    expect(() => requireClaimPermission({ app_metadata: {} }, "analysis:run")).toThrow(
+      /not authorized/i,
+    );
     expect(requireClaimPermission({ app_metadata: { role: "ADMIN" } }, "media:delete")).toBe(
       "ADMIN",
     );
@@ -65,6 +83,35 @@ describe("RBAC permissions", () => {
       },
     });
     expect(parsed).not.toHaveProperty("role");
+  });
+
+  it("rejects languages that are no longer supported in saved preferences", () => {
+    const settings = ProfileSettingsSchema.parse({
+      displayName: "A. Investigator",
+      jobTitle: "",
+      department: "",
+      organization: "",
+      phone: "",
+      bio: "",
+      preferences: {
+        theme: "system",
+        language: "en",
+        timezone: "UTC",
+        notifications: {
+          caseStatusChanges: true,
+          highRiskAlerts: true,
+          retentionExpiryWarnings: true,
+          reviewEscalations: true,
+        },
+      },
+    });
+
+    expect(
+      ProfileSettingsSchema.safeParse({
+        ...settings,
+        preferences: { ...settings.preferences, language: "fr" },
+      }).success,
+    ).toBe(false);
   });
 
   it("enforces role-specific review and purge permissions", () => {
@@ -152,6 +199,13 @@ describe("Validation, rate limiting, and structural file inspection", () => {
 
   it("rejects extension/MIME mismatch before reading content", async () => {
     const webmBytes = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]);
+    const recordedMedia = new File([webmBytes], "recorded.webm", {
+      type: "video/webm;codecs=vp8,opus",
+    });
+    const accepted = await validateFileBeforeUse(recordedMedia, "media");
+    expect(accepted.status).toBe("CLEAN");
+    expect(accepted.mimeType).toBe("video/webm;codecs=vp8,opus");
+
     const file = new File([webmBytes], "mislabelled.mp4", { type: "video/webm" });
     const sliceSpy = vi.spyOn(file, "slice");
 
@@ -181,13 +235,17 @@ describe("Validation, rate limiting, and structural file inspection", () => {
     const digestResult = new Promise<ArrayBuffer>((resolve) => {
       deferred.resolve = resolve;
     });
-    const digestSpy = vi.spyOn(globalThis.crypto.subtle, "digest").mockImplementation((_algorithm, data) => {
-      digestState.input = data;
-      signalDigestStarted?.();
-      return digestResult;
-    });
+    const digestSpy = vi
+      .spyOn(globalThis.crypto.subtle, "digest")
+      .mockImplementation((_algorithm, data) => {
+        digestState.input = data;
+        signalDigestStarted?.();
+        return digestResult;
+      });
     const controller = new AbortController();
-    const file = new File([new Uint8Array([1, 2, 3, 4])], "private.bin", { type: "application/octet-stream" });
+    const file = new File([new Uint8Array([1, 2, 3, 4])], "private.bin", {
+      type: "application/octet-stream",
+    });
 
     try {
       const hashing = computeFileSha256(file, controller.signal);
@@ -196,7 +254,8 @@ describe("Validation, rate limiting, and structural file inspection", () => {
 
       await expect(hashing).rejects.toMatchObject({ name: "AbortError" });
       const input = digestState.input;
-      if (!(input instanceof ArrayBuffer)) throw new Error("Expected FileReader to provide an ArrayBuffer.");
+      if (!(input instanceof ArrayBuffer))
+        throw new Error("Expected FileReader to provide an ArrayBuffer.");
       expect(Array.from(new Uint8Array(input))).toEqual([0, 0, 0, 0]);
     } finally {
       deferred.resolve?.(new ArrayBuffer(32));

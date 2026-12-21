@@ -1,0 +1,195 @@
+{
+  "schemaVersion": "meetshield-aac-presentation-opus-direct-isolation-v1",
+  "evaluationDate": "2026-12-09",
+  "tools": {
+    "ffmpeg": "FFmpeg 9.1",
+    "ffprobe": "FFprobe 9.1",
+    "mp4box": "mp4box 0.5.4",
+    "mp4boxLicense": "BSD-3-Clause",
+    "mediabunny": "1.66.5",
+    "mediabunnyLicense": "MPL-2.0",
+    "browser": "Chrome/158.0.8127.108",
+    "cdpRevision": "@5ff9b21a37fbc784561076fb23670ae4694bb605"
+  },
+  "tolerances": {
+    "aacPacketPresentation": "1/48000 seconds",
+    "aacPcmDetection": "10 ms RMS window, 1e-4 RMS threshold",
+    "opusPacketPresentation": "1/1000 seconds",
+    "opusDecodedTimestamp": "1 decoded sample plus 1 stream time-base tick",
+    "opusGap": "one stream time-base tick"
+  },
+  "fixtureHashes": {
+    "offset-aac.mp4": "0B4C33DC2B1ABED725FB26F7F1E05B472FAA6F438E6414860E6875169196EB3B",
+    "offset-audio-only.m4a": "54f5dd7db43a575f8c60a9908bf7a1688be7d230adf2a85e8219c531f753b8d2",
+    "offset-opus.mkv": "2C4F5FB3AF32CA5376D623EB943FCAB06F7BC6F9845860C0CF859B7A62F32C29",
+    "audio-gap.mka": "8D6B9EF22C9471FE3997EE10522389EFBCCF44F2EFEC0286D4864408C8837661",
+    "aac-zero-control.mp4": "EFE05E6E87A65BB0B522724AA175705DE936A28E7DD885A8E5CA952C0E114CDF",
+    "aac-offset-control.mp4": "BE0DD13CC243EF22F9B0E8AF1DBD9C402E6B13519A74F2B81A2B556BE7D6FF26"
+  },
+  "aac": {
+    "independentParser": "MP4Box 0.5.4",
+    "existingFixture": {
+      "movieTimescale": 48000,
+      "movieDurationTicks": 168000,
+      "audioTrackTimescale": 48000,
+      "audioSampleCount": 95,
+      "audioSamplesDuration": 97280,
+      "edits": [
+        {
+          "segmentDurationTicks": 58976,
+          "mediaTime": -1
+        },
+        {
+          "segmentDurationTicks": 97024,
+          "mediaTime": 0
+        }
+      ]
+    },
+    "audioOnlyFixture": {
+      "movieTimescale": 48000,
+      "movieDurationTicks": 156256,
+      "edits": [
+        {
+          "segmentDurationTicks": 58976,
+          "mediaTime": -1
+        },
+        {
+          "segmentDurationTicks": 97280,
+          "mediaTime": 0
+        }
+      ]
+    },
+    "zeroOffsetControl": {
+      "edit": {
+        "segmentDurationTicks": 96000,
+        "mediaTime": 1024
+      },
+      "ffprobeFirstPacketPtsSec": -0.02133333333333333,
+      "ffprobeFirstPacketSkipSamples": 1024,
+      "ffmpegRawSamples": 96000,
+      "detectedFirstActiveSec": 0,
+      "detectedLastActiveSec": 1.99,
+      "peak": 0.12738612294197083
+    },
+    "offsetControl": {
+      "edits": [
+        {
+          "segmentDurationTicks": 58976,
+          "mediaTime": -1
+        },
+        {
+          "segmentDurationTicks": 97024,
+          "mediaTime": 0
+        }
+      ],
+      "ffprobeStreamStartSec": 1.2286666666666666,
+      "ffprobeFirstPacketPtsSec": 1.2286666666666666,
+      "ffmpegRawSamples": 97280,
+      "detectedFirstActiveSec": 0,
+      "detectedLastActiveSec": 2.01,
+      "peak": 0.12738612294197083
+    },
+    "existingFixture": {
+      "ffprobeStreamStartSec": 1.2286666666666666,
+      "ffprobeFirstPacketPtsSec": 1.2286666666666666,
+      "ffmpegRawSamples": 97280,
+      "mediabunnyDecodedStartSec": 1.2286666666666666,
+      "mediabunnyDecodedEndSec": 3.255333333333333,
+      "detectedFirstActiveSec": 0,
+      "detectedLastActiveSec": 2.01
+    },
+    "verifiedFinding": "MP4Box independently confirms the AAC edit-list and 97,280-sample track sample duration. The requested 1.25 s offset is not represented as the muxed presentation onset; the parsed/ffprobe presentation start is 1.2286666666666666 s.",
+    "pcmDetectionFinding": "Using 10 ms RMS windows and a 1e-4 threshold, the existing offset-control AAC signal is active in the first decoded window and remains active until 2.01 s in FFmpeg's file-relative PCM output. This is an audible-onset measurement in decoded PCM, not an absolute container-presentation timestamp.",
+    "packetVsPresentation": "Packet PTS and independent MP4Box edit-list interpretation agree on 1.228667 s. No verified correction maps the requested 1.25 s signal onset to a presentation timestamp.",
+    "status": "VERIFIED_FIXTURE_MUX_PRESENTATION_WITH_REMAINING_ABSOLUTE_SIGNAL_PROVENANCE_LIMITATION"
+  },
+  "opus": {
+    "matroska": {
+      "offsetFixture": {
+        "timeBase": "1/1000",
+        "streamStartSec": 1.251,
+        "firstPacketPtsSec": 1.244,
+        "packetDurationSec": 0.02,
+        "initialPaddingSamples": 312,
+        "initialPaddingSec": 0.0065,
+        "seekPreRollSamples": 3840,
+        "seekPreRollSec": 0.08,
+        "codecDelaySec": null,
+        "lastPacketPtsSec": 3.244,
+        "lastPacketDurationSec": 0.007,
+        "ffprobeLastDecodedFrameNbSamples": 312,
+        "ffprobeLastDiscardPadding": 648,
+        "ffmpegRawSamples": 96000
+      },
+      "gapFixture": {
+        "initialPaddingSamples": 312,
+        "seekPreRollSamples": 3840,
+        "packetGapSec": 0.512,
+        "quantizationGapSec": 0.001,
+        "lastPacketPtsSec": 2.986,
+        "lastPacketDurationSec": 0.015,
+        "ffprobeLastDiscardPadding": 264,
+        "ffmpegRawSamples": 119424,
+        "ffmpegRawDurationSec": 2.488
+      }
+    },
+    "directWebCodecs": {
+      "browser": "Chrome/158.0.8127.108",
+      "offsetFixture": {
+        "mediabunnyPacketCount": 101,
+        "mediabunnyPacketGaps": [],
+        "directFirstDecodedTimestampSec": 1.244,
+        "directFirstDecodedDurationSec": 0.0135,
+        "directFirstDecodedSamples": 648,
+        "directLastDecodedTimestampSec": 3.2375,
+        "directLastDecodedDurationSec": 0.02,
+        "directLastDecodedSamples": 960,
+        "mediabunnySegmentFirstTimestampSec": 1.2505,
+        "mediabunnySegmentLastTimestampSec": 3.244,
+        "mediabunnySegmentLastDurationSec": 0.02
+      },
+      "gapFixture": {
+        "candidatePacketCount": 125,
+        "candidatePacketGaps": [],
+        "directDecodedOutputCount": 125,
+        "directFirstTimestampSec": -0.0005,
+        "directLastTimestampSec": 2.473,
+        "directDecodedGaps": "No 512 ms AudioData gap",
+        "ffprobeTimestampControlPacketCount": 125,
+        "ffprobeTimestampControlDecodedOutputCount": 125,
+        "ffprobeTimestampControlDecodedGaps": "No 512 ms AudioData gap"
+      },
+      "decoderError": null
+    },
+    "verifiedFindings": [
+      "The candidate packet sink exposes 101 offset packets and 125 gap packets with no 512 ms gap.",
+      "Direct Chrome AudioDecoder output from FFprobe-aligned candidate packet data still reports no 512 ms gap.",
+      "Chrome direct decoding does not apply the Matroska 312-sample pre-skip to EncodedAudioChunk timestamping; it emits 1.244 s raw output.",
+      "Mediabunny applies a 6.5 ms candidate-side segment shift to 1.2505 s.",
+      "Chrome direct decoding ignores the 7 ms final packet duration and emits a 20 ms/960-sample final AudioData segment.",
+      "Mediabunny retains the final packet PTS 3.244 s but also exposes the 20 ms full final segment."
+    ],
+    "conclusions": {
+      "packetGapOrigin": "VERIFIED_LOST_IN_MEDIABUNNY_CANDIDATE_PACKET_PATH_AND_NOT_RESTORED_BY_DIRECT_CHROME_AUDIODECODER_TEST",
+      "finalDiscardOrigin": "VERIFIED_BROWSER_CANDIDATE_LAYER: CHROME AUDIODECODER EMITS FULL FINAL 20 MS OUTPUT, MEDIABUNNY DOES NOT APPLY 648/264-SAMPLE DISCARD",
+      "preSkipOrigin": "VERIFIED: DIFFERENCE IS CANDIDATE-SIDE PRESENTATION SHIFT; DIRECT CHROME OUTPUT REMAINS RAW PACKET PTS",
+      "browserGapAlone": "NOT_ISOLATED_BEYOND_DIRECT_TEST BECAUSE FFPROBE-ALIGNED CANDIDATE DATA COULD NOT RESTORE 512 MS OUTPUT",
+      "remainingLimit": "No independent demuxer other than the candidate was proven to preserve the 512 ms packet gap to Chrome."
+    }
+  },
+  "gate": {
+    "aacSyntheticMuxPresentationEstablished": true,
+    "aacScope": "MP4Box/ffprobe synthetic AAC mux presentation only",
+    "opusReliableMappingEstablished": false,
+    "avSynchronizationReady": false,
+    "overallSourceClockMappingEstablished": false,
+    "reason": "AAC fixture construction is now independently parsed, but Opus gap and final discard propagation remain unresolved; one codec is insufficient for a general source-clock method."
+  },
+  "productionImpact": {
+    "productionDependencyAdded": false,
+    "productionPathModified": false,
+    "evidenceSchemaChanged": false,
+    "avSyncImplemented": false,
+    "audioOrigin": "UNSPECIFIED"
+  }
+}

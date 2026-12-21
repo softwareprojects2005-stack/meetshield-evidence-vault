@@ -1,0 +1,22 @@
+protocol_version: "1.0.0"
+status: "PLANNING_ONLY"
+baseline:
+  primary: "Xception"
+  resource_comparison: "EfficientNet-B0"
+sampling:
+  unit: "VIDEO"
+  frames_per_video: 32
+  aggregation: "PRE_REGISTER_BEFORE_EVALUATION"
+preprocessing:
+  face_cropper_version: "UNSET"
+  resize: "UNSET"
+  color_order: "UNSET"
+calibration:
+  validation_only: true
+  abstention_policy: "UNSET"
+evaluation:
+  primary_unit: "VIDEO"
+  frame_metrics_secondary: true
+  cross_dataset_required: true
+  group_keys: ["source_video_id", "subject_id", "original_media_id"]
+  locked_test: false

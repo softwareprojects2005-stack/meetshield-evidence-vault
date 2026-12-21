@@ -1,0 +1,23 @@
+{
+  "modelId": "aasist-asvspoof2019-la",
+  "sourceRepo": "https://huggingface.co/SpeechAntiSpoofingBenchmarks/AASIST",
+  "upstreamRepo": "https://github.com/clovaai/aasist",
+  "paper": "arXiv:2110.01200 (ICASSP 2022)",
+  "assetFile": "aasist.onnx",
+  "license": "MIT",
+  "licenseFile": "LICENSE-AASIST.txt",
+  "sizeBytes": 1615195,
+  "sha256": "130e536266b7c537f9a13029e1612a9f392fd1cc827783683b6d1c062a3db5e1",
+  "architecture": "AASIST SincConv + RawNet2 residual encoder + heterogeneous stacking GAT",
+  "input": {
+    "name": "wav",
+    "shape": [1, 64600],
+    "sampleRateHz": 16000,
+    "dtype": "float32"
+  },
+  "output": {
+    "name": "logits",
+    "shape": [1, 2],
+    "semantics": "[spoof_logit, bonafide_logit] uncalibrated"
+  }
+}

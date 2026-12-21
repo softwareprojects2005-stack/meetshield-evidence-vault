@@ -12,7 +12,16 @@ import { routeTree } from "@/routeTree.gen";
 describe("App routing coverage", () => {
   it("matches all public and authenticated MeetShield routes", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
-    for (const path of ["/", "/auth", "/dashboard", "/cases", "/retention", "/profile", "/settings"]) {
+    for (const path of [
+      "/",
+      "/auth",
+      "/auth/callback",
+      "/dashboard",
+      "/cases",
+      "/retention",
+      "/profile",
+      "/settings",
+    ]) {
       const matches = router.matchRoutes(path);
       expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
     }
@@ -20,16 +29,21 @@ describe("App routing coverage", () => {
 });
 
 describe("Theme toggling, hero console preview, and splash screen", () => {
-  it("toggles document dark/light class cleanly", () => {
+  it("offers light, dark, and system theme options", async () => {
     render(
       <ThemeProvider>
         <ThemeToggle />
       </ThemeProvider>,
     );
-    const button = screen.getByRole("button");
-    const initialHasDark = document.documentElement.classList.contains("dark");
-    fireEvent.click(button);
-    expect(document.documentElement.classList.contains("dark")).toBe(!initialHasDark);
+    const trigger = screen.getByRole("button", { name: /Theme:/i });
+    fireEvent.keyDown(trigger, { key: "Enter", code: "Enter" });
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: /Light theme/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: /Dark theme/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: /Device default/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /Light theme/i }));
+    expect(document.documentElement.classList.contains("light")).toBe(true);
+    expect(localStorage.getItem("meetshield.theme")).toBe("light");
   });
 
   it("shows exploratory measurements and switches retention and review tabs", () => {
@@ -50,6 +64,9 @@ describe("Theme toggling, hero console preview, and splash screen", () => {
     vi.useFakeTimers();
     const { rerender } = render(<AppSplash ready={false} />);
     expect(screen.getByText(/Initializing forensic vault/i)).toBeInTheDocument();
+    expect(screen.getByRole("status").querySelector("img")?.getAttribute("src")).toBe(
+      "/meetshield-logo.png",
+    );
 
     rerender(<AppSplash ready={true} />);
     act(() => {

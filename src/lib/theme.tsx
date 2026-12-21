@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 export type ThemeMode = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
@@ -37,21 +45,44 @@ export function readStoredTheme(): ThemeMode {
 function applyThemeToDocument(resolved: ResolvedTheme) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
+  const previous = root.classList.contains("light")
+    ? "light"
+    : root.classList.contains("dark")
+      ? "dark"
+      : null;
   root.classList.remove("light", "dark");
   root.classList.add(resolved);
   root.style.colorScheme = resolved;
+  if (previous && previous !== resolved) {
+    root.classList.add("theme-switching");
+    window.setTimeout(() => root.classList.remove("theme-switching"), 320);
+  }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>(() => readStoredTheme());
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() => resolveTheme(readStoredTheme()));
+  // Keep the first server/client render deterministic. Stored and system themes
+  // are applied after hydration so ThemeToggle never renders different markup.
+  const [theme, setThemeState] = useState<ThemeMode>("dark");
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
+
+  useEffect(() => {
+    const stored = readStoredTheme();
+    const resolved = resolveTheme(stored);
+    setThemeState(stored);
+    setResolvedTheme(resolved);
+    applyThemeToDocument(resolved);
+  }, []);
 
   useEffect(() => {
     const nextResolved = resolveTheme(theme);
     setResolvedTheme(nextResolved);
     applyThemeToDocument(nextResolved);
 
-    if (theme !== "system" || typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    if (
+      theme !== "system" ||
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
       return;
     }
 

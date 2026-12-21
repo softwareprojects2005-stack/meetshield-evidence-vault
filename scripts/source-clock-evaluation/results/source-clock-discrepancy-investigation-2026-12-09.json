@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "meetshield-source-clock-discrepancy-investigation-v1",
+  "evaluationDate": "2026-12-09",
+  "method": "Synthetic FFmpeg 9.1 fixtures; ffprobe packet/frame/edit-list traces; isolated Mediabunny 1.66.5 browser decoding; repeated two-run browser outputs",
+  "aac": {
+    "container": "MP4",
+    "codec": "AAC-LC",
+    "streamTimeBase": "1/48000",
+    "streamStartSec": 1.2286666666666666,
+    "firstPacketPtsSec": 1.2286666666666666,
+    "firstDecodedFramePtsSec": 1.2286666666666666,
+    "firstDecodedFrameSamples": 1024,
+    "editListTrace": ["media time -1, duration 58976", "media time 0, duration 97024"],
+    "ffprobeInitialPaddingSamples": 0,
+    "ffprobeFirstFrameSkipSamples": 0,
+    "ffprobeLastFrameDiscardPadding": 0,
+    "observedBrowserStartSec": 1.2286666666666666,
+    "observedBrowserEndSec": 3.255333333333333,
+    "syntheticPresentedStartSec": 1.25,
+    "syntheticPresentedEndSec": 3.25,
+    "startErrorSec": -0.021333333333333426,
+    "endErrorSec": 0.00533333333333319,
+    "declaredStartToleranceSec": 0.000041666666666666665,
+    "verifiedFinding": "The fixture's first AAC packet/frame is 1024 samples before the 1.25 second injected audio onset; 1024/48000 equals the 21.333333 ms discrepancy.",
+    "verifiedMuxerMetadata": "MP4 trace shows the AAC track edit list media-time entries and no first-frame skip-sample or last-frame discard-padding metadata.",
+    "rootCauseStatus": "LIKELY_FIXTURE_PRIMING_AND_TRIM_METADATA_NOT_CARRIER",
+    "rootCauseExplanation": "AAC encoder/muxer priming appears to account for the first 1024-sample offset, but the fixture did not expose the equivalent skip/discard metadata to the browser path. The browser therefore decoded and timestamped the frame as presentation from 1.228667 s.",
+    "unresolved": "The exact MP4 edit-list semantics and whether a compliant demuxer should present 1.25 s cannot be established without a second independent ISO-BMFF parser and explicit priming fixtures.",
+    "arbitraryCorrectionApplied": false
+  },
+  "opus": {
+    "container": "Matroska",
+    "codec": "Opus",
+    "streamTimeBase": "1/1000",
+    "streamStartSec": 1.251,
+    "firstPacketPtsSec": 1.244,
+    "firstPacketSkipSamples": 312,
+    "preSkipSec": 0.0065,
+    "firstDecodedFramePtsSec": 1.251,
+    "firstDecodedFrameSamples": 648,
+    "lastDecodedFramePtsSec": 3.244,
+    "lastDecodedFrameSamples": 312,
+    "observedBrowserStartSec": 1.2505,
+    "observedBrowserEndSec": 3.264,
+    "syntheticPresentedStartSec": 1.25,
+    "syntheticPresentedEndSec": 3.25,
+    "startErrorSec": 0.0005,
+    "endErrorSec": 0.014,
+    "verifiedFinding": "The 312-sample pre-skip is packet metadata and the browser first AudioBuffer starts 0.5 ms after the injected onset in the tested candidate.",
+    "endFinding": "Mediabunny AudioBufferSink exposed the last Opus segment as a 960-sample/20 ms packet duration instead of the ffprobe 312-sample/6.5 ms final presented frame.",
+    "likelyEndCause": "Candidate timestamp/duration handling did not reconcile final packet trimming; the final packet duration, rather than actual decoded-presentable sample length, controlled the evaluated boundary.",
+    "gapFixture": {
+      "packetGapSec": 0.512,
+      "extraQuantizationGapSec": 0.001,
+      "browserObservedGapDurationSec": 0,
+      "browserDecodedStartSec": -0.0005,
+      "browserDecodedEndSec": 2.493,
+      "packetsAroundGap": ["before PTS 1.014 s", "after PTS 1.546 s"],
+      "verifiedFinding": "The browser candidate exposed continuous 20 ms segments between the packet gap instead of a 512 ms decoded discontinuity.",
+      "rootCauseStatus": "CANDIDATE_IMPLEMENTATION_OR_TIMESTAMP_MAPPING_LIMITATION",
+      "rootCauseExplanation": "The fixture packet timestamps contain the gap, but the tested Mediabunny AudioBufferSink output timestamps were consecutive in the gap region. The browser API/decoder could not be separately proven to have received or discarded the gap because the sink collapsed it.",
+      "unresolved": "Whether the gap is omitted by Matroska demux parsing, AudioBufferSink timestamping, or the browser's downstream decoder is not established."
+    }
+  },
+  "browsers": [
+    {
+      "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "cdpBrowserGetVersion": {
+        "product": "Chrome/158.0.8127.108",
+        "revision": "@5ff9b21a37fbc784561076fb23670ae4694bb605",
+        "protocolVersion": "1.3",
+        "jsVersion": "15.8.62.84"
+      },
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "aac": "SUPPORTED",
+      "opus": "SUPPORTED"
+    },
+    {
+      "executable": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "cdpBrowserGetVersion": {
+        "product": "Edg/158.0.4370.61",
+        "revision": "@933a6f1fcbadb6aa7d2048f66b7228145e38e68d",
+        "protocolVersion": "1.3",
+        "jsVersion": "15.8.13.5"
+      },
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+      "aac": "SUPPORTED",
+      "opus": "SUPPORTED"
+    },
+    {
+      "executable": "C:\\Users\\rakes\\AppData\\Local\\ms-playwright\\chromium-1187\\chrome-win\\chrome.exe",
+      "cdpBrowserGetVersion": {
+        "product": "Chrome/140.0.7339.16",
+        "revision": "@b50d93d6db089ce82ddf985f059aa524051fcb2a",
+        "protocolVersion": "1.3",
+        "jsVersion": "14.0.365.1"
+      },
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36",
+      "aac": "UNSUPPORTED",
+      "opus": "SUPPORTED"
+    }
+  ],
+  "independentCoverageAssessment": "Chrome 158 and Edge 158 are independently launched executables, but their Chromium code generations and raw AAC/Opus result hashes overlap at 158. No additional independent codec implementation is established.",
+  "gate": {
+    "reliableMappingEstablished": false,
+    "separateAVSyncResearchReady": false,
+    "reason": "AAC fixture metadata and browser presentation semantics are not reconciled; Opus final trimming and gap propagation are not demonstrated."
+  },
+  "restrictions": {
+    "productionDependencyAdded": false,
+    "avSyncImplemented": false,
+    "sourceOrigin": "UNSPECIFIED",
+    "mediaUpload": false
+  }
+}

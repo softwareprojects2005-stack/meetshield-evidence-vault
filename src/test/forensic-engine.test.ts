@@ -138,6 +138,12 @@ describe("browser-local forensic sampling", () => {
       });
 
       expect(report.interpretation.outcome).toBe("INCONCLUSIVE");
+      expect(report.interpretation.rPPG.reason).toContain(
+        "experimental optical-frequency evidence may be reported separately",
+      );
+      expect(report.interpretation.limitations.join(" ")).toContain(
+        "Face geometry, visibility/coverage, and experimental optical-frequency processing may be reported in separate versioned evidence branches",
+      );
       expect(faceResult).toBeDefined();
       if (!faceResult) throw new Error("Face sampling callback was not invoked.");
       expect(faceResult.quality.status).toBe("UNAVAILABLE");
@@ -163,9 +169,54 @@ describe("browser-local forensic sampling", () => {
         "sample.webm",
         { type: "video/webm" },
       );
-      const report = await runBrowserForensicAnalysis(file);
+      let evidenceBundle: import("@/lib/forensic/evidence-schema").EvidenceBundle | undefined;
+      const report = await runBrowserForensicAnalysis(
+        file,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        (bundle) => {
+          evidenceBundle = bundle;
+        },
+      );
 
       expect(report.interpretation.outcome).toBe("INCONCLUSIVE");
+      expect(evidenceBundle?.evidence).toContainEqual(
+        expect.objectContaining({
+          branch: "AUDIO_SIGNAL",
+          category: "audio_unsupported",
+          status: "UNAVAILABLE",
+          measurement: expect.objectContaining({ value: null }),
+        }),
+      );
+      expect(evidenceBundle?.evidence).toContainEqual(
+        expect.objectContaining({
+          branch: "AUDIO_VIDEO_SYNCHRONIZATION",
+          category: "source_clock_alignment",
+          status: "UNAVAILABLE",
+          measurement: expect.objectContaining({ metric: "common_clock_offset", value: null }),
+        }),
+      );
+      expect(evidenceBundle?.ruleTraces).toContainEqual(
+        expect.objectContaining({
+          ruleId: "source-clock-alignment-eligibility",
+          outcome: "ABSTAINED",
+        }),
+      );
+      expect(evidenceBundle?.evidence).toContainEqual(
+        expect.objectContaining({
+          branch: "EVIDENCE_FUSION",
+          category: "fusion_abstention",
+          status: "INCONCLUSIVE",
+        }),
+      );
+      expect(evidenceBundle?.ruleTraces).toContainEqual(
+        expect.objectContaining({
+          ruleId: "meetshield-conservative-multimodal-fusion",
+          outcome: "INCONCLUSIVE",
+        }),
+      );
       expect(report.interpretation.audioVideoSynchronization.status).toBe("UNAVAILABLE");
       expect(report.interpretation.rPPG.status).toBe("UNAVAILABLE");
       expect(report.mediaSpecs.hasAudio).toBe(false);
@@ -179,6 +230,68 @@ describe("browser-local forensic sampling", () => {
       expect(mocks.sampledCanvas?.width).toBe(0);
       expect(mocks.sampledCanvas?.height).toBe(0);
       expect(mocks.fetchMock).not.toHaveBeenCalled();
+    } finally {
+      mocks.restore();
+    }
+  });
+
+  it("emits audio evidence without initializing face processing", async () => {
+    const mocks = installBrowserMediaMocks();
+    try {
+      const file = new File(
+        [new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])],
+        "audio-evidence-only.webm",
+        { type: "video/webm" },
+      );
+      let evidenceBundle: import("@/lib/forensic/evidence-schema").EvidenceBundle | undefined;
+      await runBrowserForensicAnalysis(
+        file,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        (bundle) => {
+          evidenceBundle = bundle;
+        },
+      );
+
+      expect(evidenceBundle?.evidence.some((record) => record.branch === "AUDIO_SIGNAL")).toBe(
+        true,
+      );
+      expect(evidenceBundle?.evidence.some((record) => record.branch === "FACE_MOTION")).toBe(
+        false,
+      );
+      expect(mocks.fetchMock).not.toHaveBeenCalled();
+    } finally {
+      mocks.restore();
+    }
+  });
+
+  it("does not emit face or combined evidence when the sampling callback cancels analysis", async () => {
+    const controller = new AbortController();
+    const mocks = installBrowserMediaMocks();
+    try {
+      const file = new File(
+        [new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])],
+        "cancel-after-sampling.webm",
+        { type: "video/webm" },
+      );
+      const onFaceEvidenceBundle = vi.fn();
+      const onEvidenceBundle = vi.fn();
+
+      await expect(
+        runBrowserForensicAnalysis(
+          file,
+          undefined,
+          controller.signal,
+          () => controller.abort(),
+          onFaceEvidenceBundle,
+          onEvidenceBundle,
+        ),
+      ).rejects.toMatchObject({ name: "AbortError" });
+
+      expect(onFaceEvidenceBundle).not.toHaveBeenCalled();
+      expect(onEvidenceBundle).not.toHaveBeenCalled();
     } finally {
       mocks.restore();
     }
@@ -220,9 +333,25 @@ describe("browser-local forensic sampling", () => {
         "sample.webm",
         { type: "video/webm" },
       );
-      const report = await runBrowserForensicAnalysis(file);
+      let evidenceBundle: import("@/lib/forensic/evidence-schema").EvidenceBundle | undefined;
+      const report = await runBrowserForensicAnalysis(
+        file,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        (bundle) => {
+          evidenceBundle = bundle;
+        },
+      );
 
       expect(report.mediaSpecs.hasAudio).toBe(true);
+      expect(evidenceBundle?.evidence.some((record) => record.branch === "AUDIO_SIGNAL")).toBe(
+        true,
+      );
+      expect(
+        evidenceBundle?.evidence.some((record) => record.category === "audio_rms_summary"),
+      ).toBe(true);
       expect(report.measurements.sampledAudioDynamicRangeDb).toBe(0);
       expect(contexts).toHaveLength(1);
       expect(contexts[0]?.close).toHaveBeenCalledOnce();
@@ -260,15 +389,185 @@ describe("browser-local forensic sampling", () => {
         "video-with-unreadable-audio.webm",
         { type: "video/webm" },
       );
-      const report = await runBrowserForensicAnalysis(file);
+      let evidenceBundle: import("@/lib/forensic/evidence-schema").EvidenceBundle | undefined;
+      const report = await runBrowserForensicAnalysis(
+        file,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        (bundle) => {
+          evidenceBundle = bundle;
+        },
+      );
 
       expect(report.mediaSpecs.hasAudio).toBe(false);
+      expect(evidenceBundle?.evidence).toContainEqual(
+        expect.objectContaining({
+          branch: "AUDIO_SIGNAL",
+          category: "audio_decode_failed",
+          status: "UNAVAILABLE",
+          measurement: expect.objectContaining({ value: null }),
+        }),
+      );
       expect(report.measurements.sampledAudioDynamicRangeDb).toBeNull();
       expect(
         report.quality.findings.find(({ code }) => code === "AUDIO_UNAVAILABLE")?.message,
       ).toContain("unsupported audio stream");
       expect(contexts[0]?.close).toHaveBeenCalledOnce();
       expect(contexts[0]?.state).toBe("closed");
+    } finally {
+      mocks.restore();
+    }
+  });
+
+  it("labels audio timestamps as decoded-buffer-relative and does not infer a media-track offset", async () => {
+    const mocks = installBrowserMediaMocks();
+    const audioSamples = new Float32Array(16_000).fill(0.25);
+    const decodedAudio = {
+      duration: 1,
+      numberOfChannels: 1,
+      sampleRate: 16_000,
+      getChannelData: () => audioSamples,
+    } as unknown as AudioBuffer;
+    class TestAudioContext {
+      state = "running";
+      decodeAudioData = vi.fn(async () => decodedAudio);
+      close = vi.fn(async () => {
+        this.state = "closed";
+      });
+    }
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: TestAudioContext });
+
+    try {
+      const file = new File(
+        [new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])],
+        "offset-unavailable.webm",
+        { type: "video/webm" },
+      );
+      let evidenceBundle: import("@/lib/forensic/evidence-schema").EvidenceBundle | undefined;
+      await runBrowserForensicAnalysis(
+        file,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        (bundle) => {
+          evidenceBundle = bundle;
+        },
+      );
+
+      const frame = evidenceBundle?.evidence.find((record) => record.branch === "AUDIO_SIGNAL");
+      expect(frame?.sourceInterval).toMatchObject({
+        startSec: 0,
+        endSec: 0.025,
+        timeBase: {
+          origin: "UNSPECIFIED",
+          clockId: "audio-decoded-buffer-relative",
+          description: expect.stringContaining("mapping to original media timestamps"),
+        },
+      });
+      expect(frame?.explanation.limitations).toContain(
+        "The decoded-stream clock does not establish a container track offset.",
+      );
+    } finally {
+      mocks.restore();
+    }
+  });
+
+  it("rejects inconsistent decoded audio duration metadata instead of fabricating measurements", async () => {
+    const mocks = installBrowserMediaMocks();
+    const decodedAudio = {
+      duration: 2,
+      numberOfChannels: 1,
+      sampleRate: 16_000,
+      getChannelData: () => new Float32Array(16_000).fill(0.25),
+    } as unknown as AudioBuffer;
+    class TestAudioContext {
+      state = "running";
+      decodeAudioData = vi.fn(async () => decodedAudio);
+      close = vi.fn(async () => {
+        this.state = "closed";
+      });
+    }
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: TestAudioContext });
+
+    try {
+      const file = new File(
+        [new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])],
+        "inconsistent-audio-metadata.webm",
+        { type: "video/webm" },
+      );
+      let evidenceBundle: import("@/lib/forensic/evidence-schema").EvidenceBundle | undefined;
+      await runBrowserForensicAnalysis(
+        file,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        (bundle) => {
+          evidenceBundle = bundle;
+        },
+      );
+
+      expect(evidenceBundle?.evidence).toContainEqual(
+        expect.objectContaining({
+          branch: "AUDIO_SIGNAL",
+          category: "audio_processing_failed",
+          status: "UNAVAILABLE",
+          measurement: expect.objectContaining({ value: null }),
+        }),
+      );
+    } finally {
+      mocks.restore();
+    }
+  });
+
+  it("clears decoded samples even when sample-rate metadata is invalid", async () => {
+    const mocks = installBrowserMediaMocks();
+    const samples = new Float32Array(16_000).fill(0.25);
+    const decodedAudio = {
+      duration: 1,
+      numberOfChannels: 1,
+      sampleRate: Number.NaN,
+      getChannelData: () => samples,
+    } as unknown as AudioBuffer;
+    class TestAudioContext {
+      state = "running";
+      decodeAudioData = vi.fn(async () => decodedAudio);
+      close = vi.fn(async () => {
+        this.state = "closed";
+      });
+    }
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: TestAudioContext });
+
+    try {
+      const file = new File(
+        [new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])],
+        "invalid-audio-rate.webm",
+        { type: "video/webm" },
+      );
+      let evidenceBundle: import("@/lib/forensic/evidence-schema").EvidenceBundle | undefined;
+      await runBrowserForensicAnalysis(
+        file,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        (bundle) => {
+          evidenceBundle = bundle;
+        },
+      );
+
+      expect(evidenceBundle?.evidence).toContainEqual(
+        expect.objectContaining({
+          branch: "AUDIO_SIGNAL",
+          category: "audio_processing_failed",
+          status: "UNAVAILABLE",
+          measurement: expect.objectContaining({ value: null }),
+        }),
+      );
+      expect(samples.every((sample) => sample === 0)).toBe(true);
     } finally {
       mocks.restore();
     }
@@ -312,6 +611,61 @@ describe("browser-local forensic sampling", () => {
       expect(Array.from(new Uint8Array(encodedAudioBuffers[0] ?? new ArrayBuffer(0)))).toEqual(
         new Array(8).fill(0),
       );
+      expect(mocks.revokeObjectURL).toHaveBeenCalledWith("blob:meetshield-local-test");
+    } finally {
+      mocks.restore();
+    }
+  });
+
+  it("clears decoded audio and emits no evidence bundle when cancellation interrupts feature extraction", async () => {
+    const controller = new AbortController();
+    const mocks = installBrowserMediaMocks();
+    const audioSamples = new Float32Array(64_000).fill(0.25);
+    const decodedAudio = {
+      duration: 4,
+      numberOfChannels: 1,
+      sampleRate: 16_000,
+      getChannelData: () => {
+        setTimeout(() => controller.abort(), 0);
+        return audioSamples;
+      },
+    } as unknown as AudioBuffer;
+    const contexts: Array<{ state: string; close: ReturnType<typeof vi.fn> }> = [];
+    class TestAudioContext {
+      state = "running";
+      decodeAudioData = vi.fn(async () => decodedAudio);
+      close = vi.fn(async () => {
+        this.state = "closed";
+      });
+
+      constructor() {
+        contexts.push(this);
+      }
+    }
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: TestAudioContext });
+
+    try {
+      const file = new File(
+        [new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])],
+        "sample.webm",
+        { type: "video/webm" },
+      );
+      const onEvidenceBundle = vi.fn();
+
+      await expect(
+        runBrowserForensicAnalysis(
+          file,
+          undefined,
+          controller.signal,
+          undefined,
+          undefined,
+          onEvidenceBundle,
+        ),
+      ).rejects.toMatchObject({ name: "AbortError" });
+
+      expect(onEvidenceBundle).not.toHaveBeenCalled();
+      expect(audioSamples.every((sample) => sample === 0)).toBe(true);
+      expect(contexts[0]?.close).toHaveBeenCalledOnce();
       expect(mocks.revokeObjectURL).toHaveBeenCalledWith("blob:meetshield-local-test");
     } finally {
       mocks.restore();

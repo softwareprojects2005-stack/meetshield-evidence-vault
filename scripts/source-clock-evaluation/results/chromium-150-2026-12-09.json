@@ -1,0 +1,1152 @@
+{
+  "schemaVersion": "meetshield-source-clock-evaluation-v1",
+  "tools": {
+    "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 9.1-full_build-www.gyan.dev Copyright (c) 2007-2026 the FFmpeg developers"
+  },
+  "browser": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.149.0 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36",
+    "platform": "Win32",
+    "secureContext": true,
+    "audioDecoderAvailable": true,
+    "audioDataAvailable": true,
+    "audioContextAvailable": true,
+    "videoDecoderAvailable": true,
+    "videoFrameAvailable": true
+  },
+  "candidate": {
+    "name": "mediabunny",
+    "version": "1.66.5",
+    "license": "MPL-2.0",
+    "browserBundle": "dist/bundles/mediabunny.min.mjs",
+    "browserBundleBytes": 760541
+  },
+  "limits": {
+    "maxFileBytes": 5242880,
+    "maxDurationSeconds": 5,
+    "maxPacketsPerTrack": 1000,
+    "maxDecodedSamplesPerTrack": 1000000,
+    "maxVideoSamples": 100
+  },
+  "acceptance": {
+    "packetTimestampTolerance": "one stream time-base tick",
+    "decodedStartAndEndTolerance": "one decoded sample plus one stream time-base tick",
+    "resamplingDurationTolerance": "one input plus one output sample period",
+    "missingOrInvalidTimestamp": "ABSTAINED",
+    "unsupportedContainerOrCodec": "ABSTAINED",
+    "inconsistentOrTruncatedMedia": "ABSTAINED"
+  },
+  "negativeControls": [
+    {
+      "id": "missing-timestamp",
+      "actualOutcome": "ABSTAINED",
+      "expectedOutcome": "ABSTAINED",
+      "status": "PASS"
+    },
+    {
+      "id": "non-finite-timestamp",
+      "actualOutcome": "ABSTAINED",
+      "expectedOutcome": "ABSTAINED",
+      "status": "PASS"
+    },
+    {
+      "id": "inconsistent-timeline-order",
+      "actualOutcome": "ABSTAINED",
+      "expectedOutcome": "ABSTAINED",
+      "status": "PASS"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "mp4-aac-av-offset",
+      "kind": "audiovisual",
+      "referenceClock": "synthetic-media-presentation-time",
+      "expectedOutcome": "EVALUATE",
+      "observedOutcome": "ABSTAINED",
+      "overallStatus": "ABSTAINED",
+      "file": "offset-aac.mp4",
+      "referenceSha256": "0b4c33dc2b1abed725fb26f7f1e05b472faa6f438e6414860e6875169196eb3b",
+      "observedSha256": "0b4c33dc2b1abed725fb26f7f1e05b472faa6f438e6414860e6875169196eb3b",
+      "sizeBytes": 20221,
+      "referenceContainer": {
+        "name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "startTimeSec": 0.5,
+        "durationSec": 3
+      },
+      "runTimingMs": [
+        {
+          "runIndex": 1,
+          "elapsedMs": 15.1
+        },
+        {
+          "runIndex": 2,
+          "elapsedMs": 8.6
+        }
+      ],
+      "tracks": [
+        {
+          "kind": "video",
+          "codec": "h264",
+          "reference": {
+            "trackStartSec": 0.5,
+            "firstTimestampComparisonSec": 0.5,
+            "firstPacketPtsSec": 0.5,
+            "firstDecodedFrame": {
+              "pts": "5120",
+              "timestampSec": 0.5,
+              "sampleCount": null,
+              "skipSamples": 0,
+              "sideData": [
+                {
+                  "side_data_type": "H.26[45] User Data Unregistered SEI message"
+                }
+              ]
+            },
+            "codecDelaySamples": null,
+            "codecDelaySec": null,
+            "timeBase": "1/10240",
+            "packetGaps": []
+          },
+          "observed": {
+            "trackStartSec": 0.5,
+            "firstPacketPtsSec": 0.5,
+            "packetCount": 30,
+            "packetBoundExceeded": false,
+            "decoderDurationSec": 3.5,
+            "canDecode": true,
+            "decodeError": null,
+            "decodedTimeline": {
+              "status": "AVAILABLE",
+              "startSec": 0.5,
+              "endSec": 3.5,
+              "gaps": [],
+              "reason": null
+            },
+            "firstDecodedSampleSec": 0.5
+          },
+          "checks": {
+            "trackStart": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.00009765625,
+              "reason": null
+            },
+            "firstPacketPts": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.00009765625,
+              "reason": null
+            },
+            "decodedReferenceStart": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.00009765625,
+              "reason": null
+            },
+            "decodedReferenceEnd": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.00009765625,
+              "reason": null
+            },
+            "repeatability": {
+              "status": "PASS",
+              "checks": {
+                "trackStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.00009765625,
+                  "reason": null
+                },
+                "firstPacket": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.00009765625,
+                  "reason": null
+                },
+                "decodedStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.00009765625,
+                  "reason": null
+                },
+                "decodedEnd": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.00009765625,
+                  "reason": null
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "audio",
+          "codec": "aac",
+          "reference": {
+            "trackStartSec": 1.228667,
+            "firstTimestampComparisonSec": 1.228667,
+            "firstPacketPtsSec": 1.2286666666666666,
+            "firstDecodedFrame": {
+              "pts": "58976",
+              "timestampSec": 1.2286666666666666,
+              "sampleCount": 1024,
+              "skipSamples": 0,
+              "sideData": []
+            },
+            "codecDelaySamples": null,
+            "codecDelaySec": null,
+            "timeBase": "1/48000",
+            "packetGaps": []
+          },
+          "observed": {
+            "trackStartSec": 1.2286666666666666,
+            "firstPacketPtsSec": 1.2286666666666666,
+            "packetCount": 95,
+            "packetBoundExceeded": false,
+            "decoderDurationSec": 3.255333333333333,
+            "canDecode": false,
+            "decodeError": null
+          },
+          "checks": {
+            "trackStart": {
+              "status": "PASS",
+              "errorSec": -3.33333333379926e-7,
+              "toleranceSec": 0.000020833333333333333,
+              "reason": null
+            },
+            "firstPacketPts": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.000020833333333333333,
+              "reason": null
+            },
+            "repeatability": {
+              "status": "PASS",
+              "checks": {
+                "trackStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000020833333333333333,
+                  "reason": null
+                },
+                "firstPacket": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000020833333333333333,
+                  "reason": null
+                }
+              }
+            }
+          }
+        }
+      ],
+      "error": null,
+      "checks": {
+        "fixtureHash": {
+          "status": "PASS",
+          "expected": "0b4c33dc2b1abed725fb26f7f1e05b472faa6f438e6414860e6875169196eb3b",
+          "observed": "0b4c33dc2b1abed725fb26f7f1e05b472faa6f438e6414860e6875169196eb3b"
+        },
+        "expectedOutcome": {
+          "status": "ABSTAINED",
+          "expected": "EVALUATE",
+          "observed": "ABSTAINED"
+        },
+        "knownOffsetReproduction": {
+          "status": "ABSTAINED",
+          "errorSec": null,
+          "reason": "Expected, observed, or tolerance timestamp is missing or invalid."
+        }
+      }
+    },
+    {
+      "id": "matroska-opus-av-offset",
+      "kind": "audiovisual",
+      "referenceClock": "synthetic-media-presentation-time",
+      "expectedOutcome": "EVALUATE",
+      "observedOutcome": "ABSTAINED",
+      "overallStatus": "ABSTAINED",
+      "file": "offset-opus.mkv",
+      "referenceSha256": "2c4f5fb3af32ca5376d623eb943fcab06f7bc6f9845860c0cf859b7a62f32c29",
+      "observedSha256": "2c4f5fb3af32ca5376d623eb943fcab06f7bc6f9845860c0cf859b7a62f32c29",
+      "sizeBytes": 21604,
+      "referenceContainer": {
+        "name": "matroska,webm",
+        "startTimeSec": 0.5,
+        "durationSec": 3.5
+      },
+      "runTimingMs": [
+        {
+          "runIndex": 1,
+          "elapsedMs": 8.1
+        },
+        {
+          "runIndex": 2,
+          "elapsedMs": 6.7
+        }
+      ],
+      "tracks": [
+        {
+          "kind": "video",
+          "codec": "vp9",
+          "reference": {
+            "trackStartSec": 0.5,
+            "firstTimestampComparisonSec": 0.5,
+            "firstPacketPtsSec": 0.5,
+            "firstDecodedFrame": {
+              "pts": "500",
+              "timestampSec": 0.5,
+              "sampleCount": null,
+              "skipSamples": 0,
+              "sideData": []
+            },
+            "codecDelaySamples": null,
+            "codecDelaySec": null,
+            "timeBase": "1/1000",
+            "packetGaps": []
+          },
+          "observed": {
+            "trackStartSec": 0.5,
+            "firstPacketPtsSec": 0.5,
+            "packetCount": 30,
+            "packetBoundExceeded": false,
+            "decoderDurationSec": 3.5,
+            "canDecode": false,
+            "decodeError": null,
+            "decodedTimeline": {
+              "status": "ABSTAINED",
+              "startSec": null,
+              "endSec": null,
+              "gaps": [],
+              "reason": "No decoded segments are available."
+            },
+            "firstDecodedSampleSec": null
+          },
+          "checks": {
+            "trackStart": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.001,
+              "reason": null
+            },
+            "firstPacketPts": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.001,
+              "reason": null
+            },
+            "decodedReferenceStart": {
+              "status": "ABSTAINED",
+              "errorSec": null,
+              "reason": "Expected, observed, or tolerance timestamp is missing or invalid."
+            },
+            "decodedReferenceEnd": {
+              "status": "ABSTAINED",
+              "errorSec": null,
+              "reason": "Expected, observed, or tolerance timestamp is missing or invalid."
+            },
+            "repeatability": {
+              "status": "ABSTAINED",
+              "checks": {
+                "trackStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.001,
+                  "reason": null
+                },
+                "firstPacket": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.001,
+                  "reason": null
+                },
+                "decodedStart": {
+                  "status": "ABSTAINED",
+                  "errorSec": null,
+                  "reason": "Expected, observed, or tolerance timestamp is missing or invalid."
+                },
+                "decodedEnd": {
+                  "status": "ABSTAINED",
+                  "errorSec": null,
+                  "reason": "Expected, observed, or tolerance timestamp is missing or invalid."
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "audio",
+          "codec": "opus",
+          "reference": {
+            "trackStartSec": 1.251,
+            "firstTimestampComparisonSec": 1.244,
+            "firstPacketPtsSec": 1.244,
+            "firstDecodedFrame": {
+              "pts": "1251",
+              "timestampSec": 1.251,
+              "sampleCount": 648,
+              "skipSamples": 0,
+              "sideData": []
+            },
+            "codecDelaySamples": 312,
+            "codecDelaySec": 0.0065,
+            "timeBase": "1/1000",
+            "packetGaps": []
+          },
+          "observed": {
+            "trackStartSec": 1.244,
+            "firstPacketPtsSec": 1.244,
+            "packetCount": 101,
+            "packetBoundExceeded": false,
+            "decoderDurationSec": 3.251,
+            "canDecode": false,
+            "decodeError": null
+          },
+          "checks": {
+            "trackStart": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.001,
+              "reason": null
+            },
+            "firstPacketPts": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.001,
+              "reason": null
+            },
+            "repeatability": {
+              "status": "PASS",
+              "checks": {
+                "trackStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.001,
+                  "reason": null
+                },
+                "firstPacket": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.001,
+                  "reason": null
+                }
+              }
+            }
+          }
+        }
+      ],
+      "error": null,
+      "checks": {
+        "fixtureHash": {
+          "status": "PASS",
+          "expected": "2c4f5fb3af32ca5376d623eb943fcab06f7bc6f9845860c0cf859b7a62f32c29",
+          "observed": "2c4f5fb3af32ca5376d623eb943fcab06f7bc6f9845860c0cf859b7a62f32c29"
+        },
+        "expectedOutcome": {
+          "status": "ABSTAINED",
+          "expected": "EVALUATE",
+          "observed": "ABSTAINED"
+        },
+        "knownOffsetReproduction": {
+          "status": "ABSTAINED",
+          "errorSec": null,
+          "reason": "Expected, observed, or tolerance timestamp is missing or invalid."
+        }
+      }
+    },
+    {
+      "id": "m4a-aac-offset-audio-only",
+      "kind": "audio-only",
+      "referenceClock": "synthetic-media-presentation-time",
+      "expectedOutcome": "EVALUATE",
+      "observedOutcome": "ABSTAINED",
+      "overallStatus": "ABSTAINED",
+      "file": "offset-audio-only.m4a",
+      "referenceSha256": "54f5dd7db43a575f8c60a9908bf7a1688be7d230adf2a85e8219c531f753b8d2",
+      "observedSha256": "54f5dd7db43a575f8c60a9908bf7a1688be7d230adf2a85e8219c531f753b8d2",
+      "sizeBytes": 18205,
+      "referenceContainer": {
+        "name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "startTimeSec": 1.228667,
+        "durationSec": 2.026667
+      },
+      "runTimingMs": [
+        {
+          "runIndex": 1,
+          "elapsedMs": 6.8
+        },
+        {
+          "runIndex": 2,
+          "elapsedMs": 6.7
+        }
+      ],
+      "tracks": [
+        {
+          "kind": "audio",
+          "codec": "aac",
+          "reference": {
+            "trackStartSec": 1.228667,
+            "firstTimestampComparisonSec": 1.228667,
+            "firstPacketPtsSec": 1.2286666666666666,
+            "firstDecodedFrame": {
+              "pts": "58976",
+              "timestampSec": 1.2286666666666666,
+              "sampleCount": 1024,
+              "skipSamples": 0,
+              "sideData": []
+            },
+            "codecDelaySamples": null,
+            "codecDelaySec": null,
+            "timeBase": "1/48000",
+            "packetGaps": []
+          },
+          "observed": {
+            "trackStartSec": 1.2286666666666666,
+            "firstPacketPtsSec": 1.2286666666666666,
+            "packetCount": 95,
+            "packetBoundExceeded": false,
+            "decoderDurationSec": 3.255333333333333,
+            "canDecode": false,
+            "decodeError": null
+          },
+          "checks": {
+            "trackStart": {
+              "status": "PASS",
+              "errorSec": -3.33333333379926e-7,
+              "toleranceSec": 0.000020833333333333333,
+              "reason": null
+            },
+            "firstPacketPts": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.000020833333333333333,
+              "reason": null
+            },
+            "repeatability": {
+              "status": "PASS",
+              "checks": {
+                "trackStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000020833333333333333,
+                  "reason": null
+                },
+                "firstPacket": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000020833333333333333,
+                  "reason": null
+                }
+              }
+            }
+          }
+        }
+      ],
+      "error": null,
+      "checks": {
+        "fixtureHash": {
+          "status": "PASS",
+          "expected": "54f5dd7db43a575f8c60a9908bf7a1688be7d230adf2a85e8219c531f753b8d2",
+          "observed": "54f5dd7db43a575f8c60a9908bf7a1688be7d230adf2a85e8219c531f753b8d2"
+        },
+        "expectedOutcome": {
+          "status": "ABSTAINED",
+          "expected": "EVALUATE",
+          "observed": "ABSTAINED"
+        }
+      }
+    },
+    {
+      "id": "webm-opus-offset-audio-only",
+      "kind": "audio-only",
+      "referenceClock": "synthetic-media-presentation-time",
+      "expectedOutcome": "EVALUATE",
+      "observedOutcome": "ABSTAINED",
+      "overallStatus": "ABSTAINED",
+      "file": "offset-audio-only.webm",
+      "referenceSha256": "da3eb352ff0f23cb96dc42b57c8d03c79bd7028652c870ae4749e1f7e0d43432",
+      "observedSha256": "da3eb352ff0f23cb96dc42b57c8d03c79bd7028652c870ae4749e1f7e0d43432",
+      "sizeBytes": 20669,
+      "referenceContainer": {
+        "name": "matroska,webm",
+        "startTimeSec": 1.251,
+        "durationSec": 3.258
+      },
+      "runTimingMs": [
+        {
+          "runIndex": 1,
+          "elapsedMs": 7.9
+        },
+        {
+          "runIndex": 2,
+          "elapsedMs": 7.7
+        }
+      ],
+      "tracks": [
+        {
+          "kind": "audio",
+          "codec": "opus",
+          "reference": {
+            "trackStartSec": 1.251,
+            "firstTimestampComparisonSec": 1.244,
+            "firstPacketPtsSec": 1.244,
+            "firstDecodedFrame": {
+              "pts": "1251",
+              "timestampSec": 1.251,
+              "sampleCount": 648,
+              "skipSamples": 0,
+              "sideData": []
+            },
+            "codecDelaySamples": 312,
+            "codecDelaySec": 0.0065,
+            "timeBase": "1/1000",
+            "packetGaps": []
+          },
+          "observed": {
+            "trackStartSec": 1.244,
+            "firstPacketPtsSec": 1.244,
+            "packetCount": 101,
+            "packetBoundExceeded": false,
+            "decoderDurationSec": 3.251,
+            "canDecode": false,
+            "decodeError": null
+          },
+          "checks": {
+            "trackStart": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.001,
+              "reason": null
+            },
+            "firstPacketPts": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.001,
+              "reason": null
+            },
+            "repeatability": {
+              "status": "PASS",
+              "checks": {
+                "trackStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.001,
+                  "reason": null
+                },
+                "firstPacket": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.001,
+                  "reason": null
+                }
+              }
+            }
+          }
+        }
+      ],
+      "error": null,
+      "checks": {
+        "fixtureHash": {
+          "status": "PASS",
+          "expected": "da3eb352ff0f23cb96dc42b57c8d03c79bd7028652c870ae4749e1f7e0d43432",
+          "observed": "da3eb352ff0f23cb96dc42b57c8d03c79bd7028652c870ae4749e1f7e0d43432"
+        },
+        "expectedOutcome": {
+          "status": "ABSTAINED",
+          "expected": "EVALUATE",
+          "observed": "ABSTAINED"
+        }
+      }
+    },
+    {
+      "id": "wav-pcm-resample",
+      "kind": "audio-only",
+      "referenceClock": "file-relative-sample-clock",
+      "expectedOutcome": "EVALUATE",
+      "observedOutcome": "DECODED",
+      "overallStatus": "PASS",
+      "file": "sine-44100.wav",
+      "referenceSha256": "838bbd8a4beff46ac5ad665335d952ba77264b8dcf1a6339bb4ac4ce4c3013a3",
+      "observedSha256": "838bbd8a4beff46ac5ad665335d952ba77264b8dcf1a6339bb4ac4ce4c3013a3",
+      "sizeBytes": 176444,
+      "referenceContainer": {
+        "name": "wav",
+        "startTimeSec": null,
+        "durationSec": 2
+      },
+      "runTimingMs": [
+        {
+          "runIndex": 1,
+          "elapsedMs": 18.8
+        },
+        {
+          "runIndex": 2,
+          "elapsedMs": 14.7
+        }
+      ],
+      "tracks": [
+        {
+          "kind": "audio",
+          "codec": "pcm_s16le",
+          "reference": {
+            "trackStartSec": 0,
+            "firstTimestampComparisonSec": 0,
+            "firstPacketPtsSec": 0,
+            "firstDecodedFrame": {
+              "pts": "0",
+              "timestampSec": 0,
+              "sampleCount": 4096,
+              "skipSamples": 0,
+              "sideData": []
+            },
+            "codecDelaySamples": null,
+            "codecDelaySec": null,
+            "timeBase": "1/44100",
+            "packetGaps": []
+          },
+          "observed": {
+            "trackStartSec": 0,
+            "firstPacketPtsSec": 0,
+            "packetCount": 44,
+            "packetBoundExceeded": false,
+            "decoderDurationSec": 2,
+            "canDecode": true,
+            "decodeError": null,
+            "decodedTimeline": {
+              "status": "AVAILABLE",
+              "startSec": 0,
+              "endSec": 2,
+              "gaps": [],
+              "reason": null
+            },
+            "resampling": {
+              "inputSampleRateHz": 44100,
+              "inputSampleCount": 2048,
+              "outputSampleRateHz": 16000,
+              "outputSampleCount": 744,
+              "segmentTimestampSec": 0,
+              "inputDurationSec": 0.046439909297052155,
+              "outputDurationSec": 0.0465,
+              "durationErrorSec": 0.00006009070294784452,
+              "toleranceSec": 0.00008517573696145125,
+              "status": "PASS"
+            }
+          },
+          "checks": {
+            "trackStart": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.000022675736961451248,
+              "reason": null
+            },
+            "firstPacketPts": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.000022675736961451248,
+              "reason": null
+            },
+            "decodedReferenceStart": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.000045351473922902495,
+              "reason": null
+            },
+            "decodedReferenceEnd": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.000045351473922902495,
+              "reason": null
+            },
+            "discontinuities": {
+              "status": "PASS",
+              "errorsSec": [],
+              "toleranceSec": 0.000045351473922902495,
+              "reason": null
+            },
+            "sampleRateConversion": {
+              "status": "PASS",
+              "durationErrorSec": 0.00006009070294784452,
+              "toleranceSec": 0.00008517573696145125,
+              "reason": null
+            },
+            "repeatability": {
+              "status": "PASS",
+              "checks": {
+                "trackStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000022675736961451248,
+                  "reason": null
+                },
+                "firstPacket": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000022675736961451248,
+                  "reason": null
+                },
+                "decodedStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000045351473922902495,
+                  "reason": null
+                },
+                "decodedEnd": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000045351473922902495,
+                  "reason": null
+                },
+                "gaps": {
+                  "status": "PASS",
+                  "errorsSec": [],
+                  "toleranceSec": 0.000045351473922902495,
+                  "reason": null
+                },
+                "resamplingDuration": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000045351473922902495,
+                  "reason": null
+                }
+              }
+            }
+          }
+        }
+      ],
+      "error": null,
+      "checks": {
+        "fixtureHash": {
+          "status": "PASS",
+          "expected": "838bbd8a4beff46ac5ad665335d952ba77264b8dcf1a6339bb4ac4ce4c3013a3",
+          "observed": "838bbd8a4beff46ac5ad665335d952ba77264b8dcf1a6339bb4ac4ce4c3013a3"
+        },
+        "expectedOutcome": {
+          "status": "PASS",
+          "expected": "EVALUATE",
+          "observed": "DECODED"
+        }
+      }
+    },
+    {
+      "id": "matroska-opus-audio-gap",
+      "kind": "audio-only-with-gap",
+      "referenceClock": "synthetic-media-presentation-time",
+      "expectedOutcome": "EVALUATE",
+      "observedOutcome": "ABSTAINED",
+      "overallStatus": "ABSTAINED",
+      "file": "audio-gap.mka",
+      "referenceSha256": "8d6b9ef22c9471fe3997ee10522389efbccf44f2efec0286d4864408c8837661",
+      "observedSha256": "8d6b9ef22c9471fe3997ee10522389efbccf44f2efec0286d4864408c8837661",
+      "sizeBytes": 25706,
+      "referenceContainer": {
+        "name": "matroska,webm",
+        "startTimeSec": 0,
+        "durationSec": 3.008
+      },
+      "runTimingMs": [
+        {
+          "runIndex": 1,
+          "elapsedMs": 11
+        },
+        {
+          "runIndex": 2,
+          "elapsedMs": 7.9
+        }
+      ],
+      "tracks": [
+        {
+          "kind": "audio",
+          "codec": "opus",
+          "reference": {
+            "trackStartSec": 0,
+            "firstTimestampComparisonSec": -0.007,
+            "firstPacketPtsSec": -0.007,
+            "firstDecodedFrame": {
+              "pts": "0",
+              "timestampSec": 0,
+              "sampleCount": 648,
+              "skipSamples": 0,
+              "sideData": []
+            },
+            "codecDelaySamples": 312,
+            "codecDelaySec": 0.0065,
+            "timeBase": "1/1000",
+            "packetGaps": [
+              {
+                "afterPacket": 0,
+                "beforePacket": 1,
+                "deltaTicks": "1",
+                "durationSec": 0.001
+              },
+              {
+                "afterPacket": 51,
+                "beforePacket": 52,
+                "deltaTicks": "512",
+                "durationSec": 0.512
+              }
+            ]
+          },
+          "observed": {
+            "trackStartSec": -0.007,
+            "firstPacketPtsSec": -0.007,
+            "packetCount": 125,
+            "packetBoundExceeded": false,
+            "decoderDurationSec": 3.001,
+            "canDecode": false,
+            "decodeError": null
+          },
+          "checks": {
+            "trackStart": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.001,
+              "reason": null
+            },
+            "firstPacketPts": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.001,
+              "reason": null
+            },
+            "repeatability": {
+              "status": "PASS",
+              "checks": {
+                "trackStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.001,
+                  "reason": null
+                },
+                "firstPacket": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.001,
+                  "reason": null
+                }
+              }
+            }
+          }
+        }
+      ],
+      "error": null,
+      "checks": {
+        "fixtureHash": {
+          "status": "PASS",
+          "expected": "8d6b9ef22c9471fe3997ee10522389efbccf44f2efec0286d4864408c8837661",
+          "observed": "8d6b9ef22c9471fe3997ee10522389efbccf44f2efec0286d4864408c8837661"
+        },
+        "expectedOutcome": {
+          "status": "ABSTAINED",
+          "expected": "EVALUATE",
+          "observed": "ABSTAINED"
+        }
+      }
+    },
+    {
+      "id": "mp4-aac-truncated",
+      "kind": "truncated",
+      "referenceClock": "synthetic-media-presentation-time",
+      "expectedOutcome": "ABSTAINED",
+      "observedOutcome": "ABSTAINED",
+      "overallStatus": "FAIL",
+      "file": "offset-aac-truncated.mp4",
+      "referenceSha256": "9276eaff46d81b5e95f4e486d4b79f539b6ac96be726398af4681ecb6a645a17",
+      "observedSha256": "9276eaff46d81b5e95f4e486d4b79f539b6ac96be726398af4681ecb6a645a17",
+      "sizeBytes": 14154,
+      "referenceContainer": {
+        "name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "startTimeSec": 0.5,
+        "durationSec": 3
+      },
+      "runTimingMs": [
+        {
+          "runIndex": 1,
+          "elapsedMs": 8.5
+        },
+        {
+          "runIndex": 2,
+          "elapsedMs": 8.2
+        }
+      ],
+      "tracks": [
+        {
+          "kind": "video",
+          "codec": "h264",
+          "reference": {
+            "trackStartSec": 0.5,
+            "firstTimestampComparisonSec": 0.5,
+            "firstPacketPtsSec": 0.5,
+            "firstDecodedFrame": {
+              "pts": "5120",
+              "timestampSec": 0.5,
+              "sampleCount": null,
+              "skipSamples": 0,
+              "sideData": [
+                {
+                  "side_data_type": "H.26[45] User Data Unregistered SEI message"
+                }
+              ]
+            },
+            "codecDelaySamples": null,
+            "codecDelaySec": null,
+            "timeBase": "1/10240",
+            "packetGaps": []
+          },
+          "observed": {
+            "trackStartSec": 0.5,
+            "firstPacketPtsSec": 0.5,
+            "packetCount": 21,
+            "packetBoundExceeded": false,
+            "decoderDurationSec": null,
+            "canDecode": true,
+            "decodeError": null,
+            "decodedTimeline": {
+              "status": "AVAILABLE",
+              "startSec": 0.5,
+              "endSec": 2.6,
+              "gaps": [],
+              "reason": null
+            },
+            "firstDecodedSampleSec": 0.5
+          },
+          "checks": {
+            "trackStart": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.00009765625,
+              "reason": null
+            },
+            "firstPacketPts": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.00009765625,
+              "reason": null
+            },
+            "decodedReferenceStart": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.00009765625,
+              "reason": null
+            },
+            "decodedReferenceEnd": {
+              "status": "FAIL",
+              "errorSec": -0.8999999999999999,
+              "toleranceSec": 0.00009765625,
+              "reason": null
+            },
+            "repeatability": {
+              "status": "PASS",
+              "checks": {
+                "trackStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.00009765625,
+                  "reason": null
+                },
+                "firstPacket": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.00009765625,
+                  "reason": null
+                },
+                "decodedStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.00009765625,
+                  "reason": null
+                },
+                "decodedEnd": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.00009765625,
+                  "reason": null
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "audio",
+          "codec": "aac",
+          "reference": {
+            "trackStartSec": 1.228667,
+            "firstTimestampComparisonSec": 1.228667,
+            "firstPacketPtsSec": 1.2286666666666666,
+            "firstDecodedFrame": {
+              "pts": "58976",
+              "timestampSec": 1.2286666666666666,
+              "sampleCount": 1024,
+              "skipSamples": 0,
+              "sideData": []
+            },
+            "codecDelaySamples": null,
+            "codecDelaySec": null,
+            "timeBase": "1/48000",
+            "packetGaps": []
+          },
+          "observed": {
+            "trackStartSec": 1.2286666666666666,
+            "firstPacketPtsSec": 1.2286666666666666,
+            "packetCount": 63,
+            "packetBoundExceeded": false,
+            "decoderDurationSec": null,
+            "canDecode": false,
+            "decodeError": null
+          },
+          "checks": {
+            "trackStart": {
+              "status": "PASS",
+              "errorSec": -3.33333333379926e-7,
+              "toleranceSec": 0.000020833333333333333,
+              "reason": null
+            },
+            "firstPacketPts": {
+              "status": "PASS",
+              "errorSec": 0,
+              "toleranceSec": 0.000020833333333333333,
+              "reason": null
+            },
+            "repeatability": {
+              "status": "PASS",
+              "checks": {
+                "trackStart": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000020833333333333333,
+                  "reason": null
+                },
+                "firstPacket": {
+                  "status": "PASS",
+                  "errorSec": 0,
+                  "toleranceSec": 0.000020833333333333333,
+                  "reason": null
+                }
+              }
+            }
+          }
+        }
+      ],
+      "error": null,
+      "checks": {
+        "fixtureHash": {
+          "status": "PASS",
+          "expected": "9276eaff46d81b5e95f4e486d4b79f539b6ac96be726398af4681ecb6a645a17",
+          "observed": "9276eaff46d81b5e95f4e486d4b79f539b6ac96be726398af4681ecb6a645a17"
+        },
+        "expectedOutcome": {
+          "status": "PASS",
+          "expected": "ABSTAINED",
+          "observed": "ABSTAINED"
+        }
+      }
+    }
+  ],
+  "summary": {
+    "pass": 1,
+    "fail": 1,
+    "abstained": 5,
+    "mappingEstablished": false,
+    "repeatRuns": 2
+  }
+}

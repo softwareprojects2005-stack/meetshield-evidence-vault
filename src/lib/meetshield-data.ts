@@ -41,6 +41,7 @@ export type CaseActivityRecord = {
 export function dashboardQueryOptions(userId: string) {
   return queryOptions({
     queryKey: ["meetshield", "dashboard", userId],
+    staleTime: 60_000,
     queryFn: async () => {
       const countCases = async (status?: CaseStatus) => {
         let request = supabase.from("cases").select("id", { count: "exact", head: true });
@@ -55,7 +56,11 @@ export function dashboardQueryOptions(userId: string) {
         countCases("OPEN"),
         countCases("PENDING_REVIEW"),
         countCases("CLOSED"),
-        supabase.from("cases").select(CASE_COLUMNS).order("updated_at", { ascending: false }).limit(7),
+        supabase
+          .from("cases")
+          .select(CASE_COLUMNS)
+          .order("updated_at", { ascending: false })
+          .limit(7),
       ]);
 
       if (recentResult.error) throw recentResult.error;
@@ -76,6 +81,8 @@ export function caseListQueryOptions(
 ) {
   return queryOptions({
     queryKey: ["meetshield", "cases", userId, filters],
+    staleTime: 60_000,
+    placeholderData: (previousData) => previousData,
     queryFn: async () => {
       let request = supabase.from("cases").select(CASE_COLUMNS, { count: "exact" });
       if (filters.status !== "ALL") request = request.eq("status", filters.status);
@@ -95,6 +102,7 @@ export function caseListQueryOptions(
 export function caseDetailQueryOptions(userId: string, caseId: string) {
   return queryOptions({
     queryKey: ["meetshield", "case-detail", userId, caseId],
+    staleTime: 60_000,
     queryFn: async () => {
       const { data: record, error } = await supabase
         .from("cases")
@@ -122,6 +130,7 @@ export function caseDetailQueryOptions(userId: string, caseId: string) {
 export function profileQueryOptions(userId: string) {
   return queryOptions({
     queryKey: ["meetshield", "profile", userId],
+    staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")

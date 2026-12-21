@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "meetshield-source-clock-fixtures-v1",
+  "limits": {
+    "maxFixtureBytes": 5242880,
+    "maxDurationSec": 5,
+    "maxPacketsPerTrack": 1000
+  },
+  "acceptance": {
+    "packetTimestampTolerance": "one stream time-base tick",
+    "decodedStartAndEndTolerance": "one decoded sample plus one stream time-base tick",
+    "resamplingDurationTolerance": "one input plus one output sample period",
+    "missingOrInvalidTimestamp": "ABSTAINED",
+    "unsupportedContainerOrCodec": "ABSTAINED",
+    "inconsistentOrTruncatedMedia": "ABSTAINED"
+  },
+  "fixtures": [
+    {
+      "id": "mp4-aac-av-offset",
+      "file": "offset-aac.mp4",
+      "kind": "audiovisual",
+      "referenceClock": "synthetic-media-presentation-time",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "requestedInputOffsetsSec": {
+        "video": { "numerator": 1, "denominator": 2 },
+        "audio": { "numerator": 5, "denominator": 4 }
+      },
+      "sourceSignalDurationSec": {
+        "video": 3,
+        "audio": 2
+      },
+      "durationSec": 4
+    },
+    {
+      "id": "matroska-opus-av-offset",
+      "file": "offset-opus.mkv",
+      "kind": "audiovisual",
+      "referenceClock": "synthetic-media-presentation-time",
+      "videoCodec": "vp9",
+      "audioCodec": "opus",
+      "requestedInputOffsetsSec": {
+        "video": { "numerator": 1, "denominator": 2 },
+        "audio": { "numerator": 5, "denominator": 4 }
+      },
+      "sourceSignalDurationSec": {
+        "video": 3,
+        "audio": 2
+      },
+      "durationSec": 4
+    },
+    {
+      "id": "m4a-aac-offset-audio-only",
+      "file": "offset-audio-only.m4a",
+      "kind": "audio-only",
+      "referenceClock": "synthetic-media-presentation-time",
+      "audioCodec": "aac",
+      "requestedInputOffsetsSec": {
+        "audio": { "numerator": 5, "denominator": 4 }
+      },
+      "sourceSignalDurationSec": {
+        "audio": 2
+      },
+      "durationSec": 4
+    },
+    {
+      "id": "webm-opus-offset-audio-only",
+      "file": "offset-audio-only.webm",
+      "kind": "audio-only",
+      "referenceClock": "synthetic-media-presentation-time",
+      "audioCodec": "opus",
+      "requestedInputOffsetsSec": {
+        "audio": { "numerator": 5, "denominator": 4 }
+      },
+      "sourceSignalDurationSec": {
+        "audio": 2
+      },
+      "durationSec": 4
+    },
+    {
+      "id": "wav-pcm-resample",
+      "file": "sine-44100.wav",
+      "kind": "audio-only",
+      "referenceClock": "file-relative-sample-clock",
+      "audioCodec": "pcm-s16le",
+      "sampleRateHz": 44100,
+      "requestedInputOffsetsSec": {
+        "audio": { "numerator": 0, "denominator": 1 }
+      },
+      "sourceSignalDurationSec": {
+        "audio": 2
+      },
+      "durationSec": 2
+    },
+    {
+      "id": "matroska-opus-audio-gap",
+      "file": "audio-gap.mka",
+      "kind": "audio-only-with-gap",
+      "referenceClock": "synthetic-media-presentation-time",
+      "audioCodec": "opus",
+      "sampleRateHz": 48000,
+      "requestedInputOffsetsSec": {
+        "audio": { "numerator": 0, "denominator": 1 }
+      },
+      "sourceSignalDurationSec": {
+        "audio": 3
+      },
+      "durationSec": 3
+    },
+    {
+      "id": "mp4-aac-truncated",
+      "file": "offset-aac-truncated.mp4",
+      "kind": "truncated",
+      "referenceClock": "synthetic-media-presentation-time",
+      "expectedOutcome": "ABSTAINED",
+      "requestedInputOffsetsSec": {
+        "video": { "numerator": 1, "denominator": 2 },
+        "audio": { "numerator": 5, "denominator": 4 }
+      },
+      "sourceSignalDurationSec": {
+        "video": 3,
+        "audio": 2
+      },
+      "durationSec": 4
+    }
+  ],
+  "negativeCases": [
+    {
+      "id": "missing-timestamp",
+      "expectedOutcome": "ABSTAINED",
+      "input": { "expectedSec": null, "observedSec": 0 }
+    },
+    {
+      "id": "non-finite-timestamp",
+      "expectedOutcome": "ABSTAINED",
+      "input": { "expectedSec": 0, "observedSec": "NaN" }
+    },
+    {
+      "id": "inconsistent-timeline-order",
+      "expectedOutcome": "ABSTAINED",
+      "input": {
+        "segments": [
+          { "timestampSec": 1, "durationSec": 0.5 },
+          { "timestampSec": 0.9, "durationSec": 0.5 }
+        ]
+      }
+    }
+  ]
+}

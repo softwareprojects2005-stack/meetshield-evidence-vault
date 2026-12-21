@@ -1,5 +1,7 @@
+import type { EvidenceBundle } from "@/lib/forensic/evidence-schema";
+import type { ForensicAnalysisReport } from "@/lib/forensic-engine";
 import type { CaseRecord } from "@/lib/meetshield-data";
-import { formatTimestamp, type SupportedLanguage } from "@/lib/preferences";
+import { formatNumber, formatTimestamp, type SupportedLanguage } from "@/lib/preferences";
 import { getRoleMeta, parseUserRole, type UserRole } from "@/lib/rbac";
 import { retentionPolicyLabel, type CaseVaultBundle } from "@/lib/vault-storage";
 
@@ -7,6 +9,8 @@ export type PdfReportInput = {
   caseRecord: CaseRecord;
   caseReference: string;
   vault: CaseVaultBundle;
+  sessionReport?: ForensicAnalysisReport | null | undefined;
+  sessionEvidenceBundle?: EvidenceBundle | null | undefined;
   investigator: {
     name: string;
     email: string;
@@ -18,7 +22,9 @@ export type PdfReportInput = {
   };
 };
 
-export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ blob: Blob; fileName: string }> {
+export async function generateForensicPdfBlob(
+  input: PdfReportInput,
+): Promise<{ blob: Blob; fileName: string }> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -59,8 +65,12 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
   doc.setTextColor(203, 213, 225);
   doc.setFontSize(9);
   doc.text(`Case Ref: ${input.caseReference}`, pageWidth - margin, 36, { align: "right" });
-  doc.text(`Generated: ${fmtTime(new Date().toISOString())}`, pageWidth - margin, 52, { align: "right" });
-  doc.text(`Classification: PRIVATE / CASE-OWNER SCOPED`, pageWidth - margin, 68, { align: "right" });
+  doc.text(`Generated: ${fmtTime(new Date().toISOString())}`, pageWidth - margin, 52, {
+    align: "right",
+  });
+  doc.text(`Classification: PRIVATE / CASE-OWNER SCOPED`, pageWidth - margin, 68, {
+    align: "right",
+  });
 
   y = 112;
 
@@ -97,7 +107,10 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
   drawKeyValue("Case Reference", `${input.caseReference} (${input.caseRecord.id})`);
   drawKeyValue("Current Status", input.caseRecord.status);
   drawKeyValue("Created At", fmtTime(input.caseRecord.created_at));
-  drawKeyValue("Incident Summary", input.caseRecord.source_context || "No incident summary provided.");
+  drawKeyValue(
+    "Incident Summary",
+    input.caseRecord.source_context || "No incident summary provided.",
+  );
   drawKeyValue(
     "Investigator",
     `${input.investigator.name} (${getRoleMeta(input.investigator.role).label} · Badge ${input.investigator.badgeId})`,
@@ -115,24 +128,47 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
 
   // 2. Forensic Analysis Summary
   drawSectionTitle("2. On-Device Signal Measurements");
-  const report = input.vault.forensicReport;
+  const report = input.vault.forensicReport ?? input.sessionReport ?? null;
+  const reportOriginLabel = input.vault.forensicReport
+    ? "Exploratory Storage snapshot (unverified)"
+    : input.sessionReport
+      ? "Browser-session only (not persisted to Cloud)"
+      : null;
   if (report) {
     drawKeyValue("Report ID", report.reportId);
+    if (reportOriginLabel) drawKeyValue("Record Source", reportOriginLabel);
     drawKeyValue("Analysis outcome", report.interpretation.outcome);
-    drawKeyValue("Media File", `${report.fileName} (${(report.fileSizeBytes / 1024).toFixed(1)} KB · ${report.mimeType})`);
+    const sizeKb = formatNumber(report.fileSizeBytes / 1024, input.investigator.language, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    drawKeyValue("Media File", `${report.fileName} (${sizeKb} KB · ${report.mimeType})`);
     drawKeyValue("Media SHA-256", report.sha256);
     drawKeyValue("Structural file check", `${report.scanResult.status} (not malware-scanned)`);
-    drawKeyValue("Technical quality status", `${report.quality.status} (${report.quality.rulesVersion})`);
+    drawKeyValue(
+      "Technical quality status",
+      `${report.quality.status} (${report.quality.rulesVersion})`,
+    );
     for (const finding of report.quality.findings) {
       drawKeyValue(`Quality ${finding.severity.toLowerCase()}`, finding.message);
     }
     drawKeyValue("Average video luminance", `${report.measurements.averageLuminance} / 255`);
-    drawKeyValue("Average frame edge difference", `${report.measurements.averageFrameEdgeDifference}`);
+    drawKeyValue(
+      "Average frame edge difference",
+      `${report.measurements.averageFrameEdgeDifference}`,
+    );
     drawKeyValue(
       "Mean sampled frame-to-frame pixel change",
       report.quality.video.averageSampledMotion === null
         ? "Unavailable"
-        : `${(report.quality.video.averageSampledMotion * 100).toFixed(2)}% normalized luminance change`,
+        : `${formatNumber(
+            report.quality.video.averageSampledMotion * 100,
+            input.investigator.language,
+            {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            },
+          )}% normalized luminance change`,
     );
     drawKeyValue(
       "Sampled audio RMS range",
@@ -146,16 +182,67 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
         ? "Unavailable"
         : `${report.measurements.activityCorrelation}`,
     );
-    drawKeyValue("AV synchronization", `Unavailable: ${report.interpretation.audioVideoSynchronization.reason}`);
-    drawKeyValue("rPPG", `Unavailable: ${report.interpretation.rPPG.reason}`);
     drawKeyValue(
-      "Interpretation limits",
-      report.interpretation.limitations.join(" "),
+      "AV synchronization",
+      `Unavailable: ${report.interpretation.audioVideoSynchronization.reason}`,
     );
+    drawKeyValue("rPPG", `Unavailable: ${report.interpretation.rPPG.reason}`);
+    drawKeyValue("Interpretation limits", report.interpretation.limitations.join(" "));
     drawKeyValue("Timestamp mapping", report.sampling.videoTimestampBasis);
     drawKeyValue("Audio timestamp mapping", report.sampling.audioTimestampBasis);
     drawKeyValue("Correlation sampling basis", report.sampling.activityCorrelationBasis);
     drawKeyValue("Engine", `${report.engineVersion} (${report.processingMode})`);
+    if (input.sessionEvidenceBundle) {
+      const evidence = input.sessionEvidenceBundle.evidence;
+      const availableCount = evidence.filter((item) => item.status === "AVAILABLE").length;
+      const inconclusiveCount = evidence.filter((item) => item.status === "INCONCLUSIVE").length;
+      const insufficientCount = evidence.filter(
+        (item) => item.status === "INSUFFICIENT_QUALITY",
+      ).length;
+      const unavailableCount = evidence.filter((item) => item.status === "UNAVAILABLE").length;
+      const outcomes =
+        input.sessionEvidenceBundle.ruleTraces.map((trace) => trace.outcome).join(", ") || "NONE";
+      drawKeyValue(
+        `Evidence Contract (${input.sessionEvidenceBundle.schemaVersion})`,
+        `${evidence.length} browser-session records (${availableCount} available, ${inconclusiveCount} inconclusive, ${insufficientCount} insufficient quality, ${unavailableCount} unavailable); rule trace outcomes: ${outcomes}`,
+      );
+      const methodVersions = Array.from(
+        new Set(
+          evidence.map(
+            (item) =>
+              `${item.branch}: ${item.method.id}@${item.method.version} (${item.method.evaluationStatus}); engine ${item.engine.id}@${item.engine.version}; preprocessing ${item.preprocessing.id}@${item.preprocessing.version}`,
+          ),
+        ),
+      ).sort();
+      const displayedMethods = methodVersions.slice(0, 12);
+      drawKeyValue(
+        "Evidence method and engine versions",
+        `${displayedMethods.join("; ") || "No versioned method records."}${methodVersions.length > displayedMethods.length ? `; ${methodVersions.length - displayedMethods.length} additional versions omitted` : ""}`,
+      );
+      const traces = input.sessionEvidenceBundle.ruleTraces;
+      for (const trace of traces.slice(0, 20)) {
+        const conditions = trace.conditions
+          .slice(0, 8)
+          .map((condition) => `${condition.id}=${condition.evaluation}`)
+          .join(", ");
+        const abstentionReasons = trace.abstentionReasons.slice(0, 4).join(" ");
+        const details = [
+          `${trace.outcome}. ${trace.explanation}`,
+          `Input evidence records: ${trace.inputEvidenceIds.length}.`,
+          conditions ? `Conditions: ${conditions}.` : "",
+          abstentionReasons ? `Abstention: ${abstentionReasons}` : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        drawKeyValue(`Rule ${trace.ruleId} v${trace.ruleVersion}`, details);
+      }
+      if (traces.length > 20) {
+        drawKeyValue(
+          "Additional rule traces",
+          `${traces.length - 20} omitted from this PDF summary.`,
+        );
+      }
+    }
   } else {
     drawKeyValue(
       "Signal Sampling",
@@ -185,7 +272,6 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
     for (const evt of report.timeline.slice(0, 14)) {
       ensureSpace(18);
       doc.setTextColor(15, 23, 42);
-      doc.text(`${evt.timestampSec}s`, margin + 6, y);
       const sourceTimes = `V ${evt.timestampSec}s / A ${evt.audioTimestampSec === null ? "N/A" : `${evt.audioTimestampSec}s`}`;
       doc.text(sourceTimes, margin + 6, y);
       doc.text(evt.audioEnergy === null ? "N/A" : `${evt.audioEnergy}/100`, margin + 104, y);
@@ -212,7 +298,7 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
   drawKeyValue(
     "Vault Media Artifact",
     ret.retainedMediaName
-      ? `${ret.retainedMediaName} (${(ret.retainedMediaBytes / 1024).toFixed(1)} KB · Scan: ${ret.scanStatus})`
+      ? `${ret.retainedMediaName} (${formatNumber(ret.retainedMediaBytes / 1024, input.investigator.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB · Scan: ${ret.scanStatus})`
       : "None retained in cloud storage (zero-egress local analysis only)",
   );
   if (ret.retainedMediaSha256) {
@@ -269,7 +355,11 @@ export async function generateForensicPdfBlob(input: PdfReportInput): Promise<{ 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8.5);
       doc.setTextColor(51, 65, 85);
-      doc.text(`${fmtTime(entry.createdAt)} · ${entry.action} · ${entry.actorName} (${actorRoleLabel})`, margin, y);
+      doc.text(
+        `${fmtTime(entry.createdAt)} · ${entry.action} · ${entry.actorName} (${actorRoleLabel})`,
+        margin,
+        y,
+      );
       y += 11;
       doc.setFont("helvetica", "normal");
       doc.setTextColor(15, 23, 42);

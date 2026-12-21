@@ -1,0 +1,22 @@
+protocol_version: "1.0.0"
+status: "PLANNING_ONLY"
+data:
+  source: "CONTROLLED_SYNTHETIC_OFFSETS_FIRST"
+  planned_offsets_ms: [-500, -250, 0, 250, 500]
+  vary_stream_origins: true
+  include_gaps_and_truncation: true
+mapping:
+  require_common_verified_origin: true
+  preserve_integer_pts_and_rational_timebase: true
+  unsupported_behavior: "ABSTAIN"
+baseline:
+  method: "SIGNAL_BASED_AUDIO_MOUTH_SYNCHRONY_AFTER_CLOCK_VALIDATION"
+  pretrained_model: null
+metrics:
+  - "SIGNED_OFFSET_ERROR_MS"
+  - "ABSOLUTE_OFFSET_ERROR_MS"
+  - "DETECTION_SENSITIVITY"
+  - "FALSE_ALARM_RATE"
+  - "VALID_COVERAGE"
+  - "ABSTENTION_RATE"
+locked_test: false

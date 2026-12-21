@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Check, LoaderCircle, RotateCcw, Upload, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
 
@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { inspectFileBeforeUse } from "@/lib/security";
+import { formatNumber, type SupportedLanguage } from "@/lib/preferences";
+import { workspaceText, type WorkspaceCopyKey } from "@/lib/workspace-copy";
 
 const CROP_VIEWPORT = 240;
 const OUTPUT_SIZE = 192;
@@ -21,11 +23,17 @@ export function AvatarCropDialog({
   open,
   onOpenChange,
   onSaveCropped,
+  triggerRef,
+  language = "en",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaveCropped: (dataUrl: string) => Promise<void>;
+  triggerRef?: { current: HTMLButtonElement | null };
+  language?: SupportedLanguage;
 }) {
+  const text = (key: WorkspaceCopyKey, values?: Record<string, string | number>) =>
+    workspaceText(language, key, values);
   const [imageEl, setImageEl] = useState<HTMLImageElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -56,7 +64,10 @@ export function AvatarCropDialog({
     ctx.fillRect(0, 0, CROP_VIEWPORT, CROP_VIEWPORT);
 
     if (imageEl) {
-      const baseScale = Math.max(CROP_VIEWPORT / imageEl.naturalWidth, CROP_VIEWPORT / imageEl.naturalHeight);
+      const baseScale = Math.max(
+        CROP_VIEWPORT / imageEl.naturalWidth,
+        CROP_VIEWPORT / imageEl.naturalHeight,
+      );
       const scale = baseScale * zoom;
       const drawW = imageEl.naturalWidth * scale;
       const drawH = imageEl.naturalHeight * scale;
@@ -85,16 +96,20 @@ export function AvatarCropDialog({
     if (!file) return;
     const inspection = await inspectFileBeforeUse(file, "avatar");
     if (inspection.status !== "CLEAN") {
-      toast.error(inspection.rejectionReason || "Image rejected by security inspection.");
+      toast.error(inspection.rejectionReason || text("Image rejected by security inspection."));
       return;
     }
     if (!inspection.sha256) {
-      toast.error("Image integrity could not be verified.");
+      toast.error(text("Image integrity could not be verified."));
       return;
     }
 
     setScanSummary(
-      `Structural check: ${inspection.status} · ${inspection.detectedFormat} · SHA-256 ${inspection.sha256.slice(0, 10)}…`,
+      text("Structural check: {status} · {format} · SHA-256 {hash}…", {
+        status: inspection.status,
+        format: inspection.detectedFormat,
+        hash: inspection.sha256.slice(0, 10),
+      }),
     );
     const reader = new FileReader();
     reader.onload = () => {
@@ -137,6 +152,29 @@ export function AvatarCropDialog({
     setDragging(false);
   }
 
+  function handlePositionKeyDown(event: KeyboardEvent<HTMLCanvasElement>) {
+    if (!imageEl) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        fileInputRef.current?.click();
+      }
+      return;
+    }
+    const step = event.shiftKey ? 16 : 8;
+    let dx = 0;
+    let dy = 0;
+    if (event.key === "ArrowLeft") dx = -step;
+    if (event.key === "ArrowRight") dx = step;
+    if (event.key === "ArrowUp") dy = -step;
+    if (event.key === "ArrowDown") dy = step;
+    if (!dx && !dy) return;
+    event.preventDefault();
+    setOffset((current) => ({
+      x: Math.max(-160, Math.min(160, current.x + dx)),
+      y: Math.max(-160, Math.min(160, current.y + dy)),
+    }));
+  }
+
   async function handleApplyCrop() {
     if (!imageEl) return;
     setSaving(true);
@@ -145,9 +183,12 @@ export function AvatarCropDialog({
       outCanvas.width = OUTPUT_SIZE;
       outCanvas.height = OUTPUT_SIZE;
       const outCtx = outCanvas.getContext("2d");
-      if (!outCtx) throw new Error("Canvas unavailable");
+      if (!outCtx) throw new Error(text("Canvas unavailable"));
 
-      const baseScale = Math.max(CROP_VIEWPORT / imageEl.naturalWidth, CROP_VIEWPORT / imageEl.naturalHeight);
+      const baseScale = Math.max(
+        CROP_VIEWPORT / imageEl.naturalWidth,
+        CROP_VIEWPORT / imageEl.naturalHeight,
+      );
       const scale = baseScale * zoom;
       const ratio = OUTPUT_SIZE / CROP_VIEWPORT;
       const drawW = imageEl.naturalWidth * scale * ratio;
@@ -164,7 +205,7 @@ export function AvatarCropDialog({
       await onSaveCropped(finalData);
       onOpenChange(false);
     } catch {
-      toast.error("Could not save cropped profile photo.");
+      toast.error(text("Could not save cropped profile photo."));
     } finally {
       setSaving(false);
     }
@@ -172,12 +213,26 @@ export function AvatarCropDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[440px]">
+      <DialogContent
+        className="sm:max-w-[440px]"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          canvasRef.current?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          if (triggerRef?.current?.isConnected) {
+            event.preventDefault();
+            triggerRef.current.focus();
+          }
+        }}
+      >
         <DialogHeader>
-          <p className="font-mono text-[10px] uppercase text-primary">Profile photo</p>
-          <DialogTitle>Upload & crop avatar</DialogTitle>
+          <p className="font-mono text-[10px] uppercase text-primary">{text("Profile photo")}</p>
+          <DialogTitle>{text("Upload & crop avatar")}</DialogTitle>
           <DialogDescription>
-            Choose a PNG, JPEG, or WebP photo, drag to center, and adjust zoom before saving.
+            {text(
+              "Choose a PNG, JPEG, or WebP photo, drag to center, and adjust zoom before saving.",
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -188,14 +243,34 @@ export function AvatarCropDialog({
                 ref={canvasRef}
                 width={CROP_VIEWPORT}
                 height={CROP_VIEWPORT}
+                tabIndex={0}
+                role="group"
+                aria-label={text("Avatar crop position")}
+                aria-describedby="avatar-crop-instructions avatar-crop-position"
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
-                className={imageEl ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-pointer"}
+                onKeyDown={handlePositionKeyDown}
+                className={
+                  imageEl ? "cursor-grab touch-none active:cursor-grabbing" : "cursor-pointer"
+                }
                 onClick={() => {
                   if (!imageEl) fileInputRef.current?.click();
                 }}
               />
+              <p id="avatar-crop-instructions" className="sr-only">
+                {text(
+                  "When a photo is selected, use the arrow keys to position it. Hold Shift for larger movement.",
+                )}
+              </p>
+              {imageEl && (
+                <p id="avatar-crop-position" className="sr-only" aria-live="polite">
+                  {text("Horizontal position {x}, vertical position {y}.", {
+                    x: formatNumber(offset.x, language),
+                    y: formatNumber(offset.y, language),
+                  })}
+                </p>
+              )}
               {!imageEl && (
                 <button
                   type="button"
@@ -203,7 +278,7 @@ export function AvatarCropDialog({
                   className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground hover:text-foreground"
                 >
                   <Upload className="size-6 text-primary" aria-hidden="true" />
-                  <span>Select image file</span>
+                  <span>{text("Select image file")}</span>
                 </button>
               )}
             </div>
@@ -213,7 +288,7 @@ export function AvatarCropDialog({
               type="file"
               accept="image/png,image/jpeg,image/webp"
               className="sr-only"
-              aria-label="Choose avatar image"
+              aria-label={text("Choose avatar image")}
               onChange={(event) => void handleFileSelect(event.target.files?.[0])}
             />
 
@@ -226,7 +301,13 @@ export function AvatarCropDialog({
             <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
-                  <ZoomIn className="size-3.5" aria-hidden="true" /> Zoom ({zoom.toFixed(1)}x)
+                  <ZoomIn className="size-3.5" aria-hidden="true" />{" "}
+                  {text("Zoom ({zoom}x)", {
+                    zoom: formatNumber(zoom, language, {
+                      minimumFractionDigits: 1,
+                      maximumFractionDigits: 1,
+                    }),
+                  })}
                 </span>
                 <button
                   type="button"
@@ -236,7 +317,7 @@ export function AvatarCropDialog({
                   }}
                   className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
                 >
-                  <RotateCcw className="size-3" aria-hidden="true" /> Reset
+                  <RotateCcw className="size-3" aria-hidden="true" /> {text("Reset")}
                 </button>
               </div>
               <Slider
@@ -244,7 +325,7 @@ export function AvatarCropDialog({
                 min={1}
                 max={3}
                 step={0.05}
-                aria-label="Avatar crop zoom"
+                aria-label={text("Avatar crop zoom")}
                 onValueChange={([value]) => setZoom(value ?? 1)}
               />
               <Button
@@ -254,7 +335,7 @@ export function AvatarCropDialog({
                 className="w-full"
                 onClick={() => fileInputRef.current?.click()}
               >
-                <Upload className="size-3.5" aria-hidden="true" /> Choose different photo
+                <Upload className="size-3.5" aria-hidden="true" /> {text("Choose different photo")}
               </Button>
             </div>
           )}
@@ -262,11 +343,19 @@ export function AvatarCropDialog({
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {text("Cancel")}
           </Button>
-          <Button type="button" disabled={!imageEl || saving} onClick={() => void handleApplyCrop()}>
-            {saving ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Check aria-hidden="true" />}
-            Save avatar
+          <Button
+            type="button"
+            disabled={!imageEl || saving}
+            onClick={() => void handleApplyCrop()}
+          >
+            {saving ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Check aria-hidden="true" />
+            )}
+            {text("Save avatar")}
           </Button>
         </DialogFooter>
       </DialogContent>

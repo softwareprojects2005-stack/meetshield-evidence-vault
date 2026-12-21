@@ -15,12 +15,42 @@ import {
   waitForMediaEvent,
 } from "@/lib/forensic/shared-frame-sampling";
 import { FaceSampler } from "@/lib/forensic/face-sampler";
+import { createFaceEvidenceBundle } from "@/lib/forensic/face-evidence-adapter";
+import { EvidenceBundleSchema, type EvidenceBundle } from "@/lib/forensic/evidence-schema";
+import {
+  analyzeAudioChannels,
+  createUnavailableAudioFeatureResult,
+  type AudioFeatureResult,
+} from "@/lib/forensic/audio-features";
+import { createAudioEvidenceBundle } from "@/lib/forensic/audio-evidence-adapter";
 import {
   createFaceSamplingResult,
   createUnavailableFaceObservation,
   FACE_SAMPLE_COUNT,
 } from "@/lib/forensic/face-sampling";
 import type { FaceSamplingResult } from "@/lib/forensic/face-observation";
+import {
+  alignStreamMappings,
+  normalizeTimestampTicks,
+  rationalInterval,
+  rationalTimeBase,
+  type StreamTimelineMapping,
+} from "@/lib/forensic/source-clock";
+import { createSynchronizationEvidenceBundle } from "@/lib/forensic/source-clock-evidence-adapter";
+import { acquireRppgObservations } from "@/lib/forensic/rppg-acquisition";
+import { createRppgEvidenceBundle } from "@/lib/forensic/rppg-evidence-adapter";
+import type { RppgAcquisitionResult } from "@/lib/forensic/rppg-observation";
+import { processRppgObservations } from "@/lib/forensic/rppg-processing";
+import type { RppgProcessingResult } from "@/lib/forensic/rppg-processing";
+import { createRppgProcessingEvidenceBundle } from "@/lib/forensic/rppg-processing-evidence-adapter";
+import { addConservativeFusionOutcome } from "@/lib/forensic/evidence-fusion";
+import {
+  BrowserModelScreeningRunner,
+  buildModelScreeningEvidenceRecords,
+  createPretrainedModelScreeningProvider,
+  downsampleMonoTo16k,
+  extractViT384TensorFromSource,
+} from "@/lib/forensic/model-screening";
 
 export const FORENSIC_ENGINE_VERSION = "MeetShield Browser Signal Sampler v4.0";
 export const QUALITY_RULES_VERSION = "meetshield-quality-gates-v1";
@@ -110,6 +140,8 @@ export type ForensicProgressStage =
   | "DECODING_MEDIA"
   | "QUALITY_ASSESSMENT"
   | "FACE_QUALITY_ASSESSMENT"
+  | "RPPG_ACQUISITION"
+  | "RPPG_PROCESSING"
   | "EVIDENCE_MAPPING"
   | "FINALIZING";
 
@@ -314,6 +346,8 @@ type VideoMetrics = {
   timestamps: number[];
   faceObservations: Array<import("@/lib/forensic/face-observation").FaceObservation>;
   faceProcessorStatus: "AVAILABLE" | "UNAVAILABLE" | "FAILED" | "CANCELLED";
+  rppgAcquisition: RppgAcquisitionResult | null;
+  visualScreeningTensor?: Float32Array | null;
 };
 
 async function sampleVideoFrames(
@@ -378,6 +412,7 @@ async function sampleVideoFrames(
     if (!context) throw new Error("Canvas context is unavailable for video sampling.");
     if (faceSampler) {
       await faceSampler.initialize();
+      throwIfAborted(signal);
     }
     if (faceSampler) {
       const faceDimensions = calculateFaceFrameDimensions(width, height);
@@ -393,6 +428,8 @@ async function sampleVideoFrames(
     const timestamps: number[] = [];
     const faceObservations: VideoMetrics["faceObservations"] = [];
     const seenActualTimes = new Set<number>();
+    let visualScreeningTensor: Float32Array | null = null;
+    const screeningSampleTargetIndex = Math.floor(FACE_SAMPLE_COUNT / 2);
 
     for (let index = 0; index < FACE_SAMPLE_COUNT; index++) {
       throwIfAborted(signal);
@@ -442,6 +479,16 @@ async function sampleVideoFrames(
           : null,
       );
       timestamps.push(Number(targetTime.toFixed(3)));
+      if (
+        (index === screeningSampleTargetIndex || visualScreeningTensor === null) &&
+        typeof Worker !== "undefined"
+      ) {
+        try {
+          visualScreeningTensor = extractViT384TensorFromSource(video, width, height);
+        } catch {
+          // Visual ONNX preprocessing remains optional if canvas extraction is unsupported.
+        }
+      }
 
       if (faceSampler && faceCanvas && faceContext) {
         faceContext.drawImage(video, 0, 0, faceCanvas.width, faceCanvas.height);
@@ -504,6 +551,7 @@ async function sampleVideoFrames(
               });
               faceObservations.push(observation);
             } catch (error) {
+              throwIfAborted(signal);
               if (isAbortError(error)) throw error;
               faceObservations.push(
                 createUnavailableFaceObservation({
@@ -527,6 +575,17 @@ async function sampleVideoFrames(
       previousFrame = new Uint8ClampedArray(data);
     }
 
+    const rppgAcquisition = faceSampler
+      ? await acquireRppgObservations({
+          video,
+          durationSec: duration,
+          frameWidth: faceCanvas?.width ?? width,
+          frameHeight: faceCanvas?.height ?? height,
+          faceSampler,
+          signal,
+        })
+      : null;
+
     return {
       durationSec: duration,
       width,
@@ -537,6 +596,8 @@ async function sampleVideoFrames(
       timestamps,
       faceObservations,
       faceProcessorStatus: faceSampler?.getStatus() ?? "UNAVAILABLE",
+      rppgAcquisition,
+      visualScreeningTensor,
     };
   } catch (error) {
     if (isAbortError(error)) throw error;
@@ -560,6 +621,8 @@ async function sampleVideoFrames(
       video.pause();
       video.removeAttribute("src");
       video.load();
+    } catch {
+      // Ignore media element reset errors while tearing down temporary video state.
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -575,9 +638,14 @@ type AudioMetrics = {
   timestamps: Array<number | null>;
   clippingSampleFraction: number | null;
   silentWindowFraction: number | null;
+  featureResult: AudioFeatureResult;
+  audioSamples16k?: Float32Array | null;
 };
 
-function unavailableAudio(reason: string): AudioMetrics {
+function unavailableAudio(
+  reason: string,
+  status: "UNSUPPORTED" | "NO_AUDIO_STREAM" | "DECODE_FAILED" | "PROCESSING_FAILED",
+): AudioMetrics {
   return {
     available: false,
     unavailableReason: reason,
@@ -587,17 +655,18 @@ function unavailableAudio(reason: string): AudioMetrics {
     timestamps: Array.from({ length: SAMPLE_WINDOWS }, () => null),
     clippingSampleFraction: null,
     silentWindowFraction: null,
+    featureResult: createUnavailableAudioFeatureResult(status, reason),
   };
 }
 
 async function decodeAudioMetrics(file: File, signal?: AbortSignal): Promise<AudioMetrics> {
   if (typeof window === "undefined")
-    return unavailableAudio("Audio decoding is only available in a browser.");
+    return unavailableAudio("Audio decoding is only available in a browser.", "UNSUPPORTED");
   const AudioContextConstructor =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioContextConstructor)
-    return unavailableAudio("This browser does not support Web Audio decoding.");
+    return unavailableAudio("This browser does not support Web Audio decoding.", "UNSUPPORTED");
 
   let context: AudioContext | null = null;
   let audioBuffer: AudioBuffer | null = null;
@@ -616,17 +685,67 @@ async function decodeAudioMetrics(file: File, signal?: AbortSignal): Promise<Aud
       durationSec <= 0 ||
       durationSec > MAX_ANALYSIS_DURATION_SEC
     ) {
-      return unavailableAudio("Decoded audio duration is invalid or exceeds the analysis limit.");
+      const reason = "Decoded audio duration is invalid or exceeds the analysis limit.";
+      return {
+        ...unavailableAudio(reason, "PROCESSING_FAILED"),
+        featureResult: createUnavailableAudioFeatureResult("UNSUPPORTED", reason, {
+          sourceSampleRateHz: audioBuffer.sampleRate,
+          channelCount: audioBuffer.numberOfChannels,
+          sourceDurationSec: durationSec,
+        }),
+      };
+    }
+    const sampleRate = audioBuffer.sampleRate;
+    if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
+      const reason = "Decoded audio sample rate metadata is invalid.";
+      return {
+        ...unavailableAudio(reason, "PROCESSING_FAILED"),
+        featureResult: createUnavailableAudioFeatureResult("PROCESSING_FAILED", reason, {
+          channelCount: audioBuffer.numberOfChannels,
+        }),
+      };
+    }
+    if (!Number.isSafeInteger(audioBuffer.numberOfChannels) || audioBuffer.numberOfChannels < 0) {
+      const reason = "Decoded audio channel-count metadata is invalid.";
+      return {
+        ...unavailableAudio(reason, "PROCESSING_FAILED"),
+        featureResult: createUnavailableAudioFeatureResult("PROCESSING_FAILED", reason, {
+          sourceSampleRateHz: sampleRate,
+        }),
+      };
     }
     channels = Array.from(
       { length: audioBuffer.numberOfChannels },
       (_, index) => audioBuffer?.getChannelData(index) ?? new Float32Array(),
     );
-    if (channels.length === 0 || channels[0]?.length === 0) {
-      return unavailableAudio("No decodable audio samples were found.");
+    if (channels.length === 0) {
+      return unavailableAudio("The decoded media contains no audio channels.", "NO_AUDIO_STREAM");
+    }
+    if (channels[0]?.length === 0) {
+      return {
+        ...unavailableAudio("The decoded audio stream contains no samples.", "PROCESSING_FAILED"),
+        featureResult: await analyzeAudioChannels(channels, audioBuffer.sampleRate, signal),
+      };
     }
 
-    const sampleRate = audioBuffer.sampleRate;
+    const sourceSampleCount = channels[0]?.length ?? 0;
+    if (
+      !Number.isSafeInteger(sourceSampleCount) ||
+      channels.some((channel) => channel.length !== sourceSampleCount) ||
+      Math.abs(durationSec - sourceSampleCount / sampleRate) > 1 / sampleRate
+    ) {
+      const reason =
+        "Decoded audio duration, sample-rate, or channel-length metadata is inconsistent.";
+      return {
+        ...unavailableAudio(reason, "PROCESSING_FAILED"),
+        featureResult: createUnavailableAudioFeatureResult("PROCESSING_FAILED", reason, {
+          sourceSampleRateHz: sampleRate,
+          channelCount: channels.length,
+          sourceDurationSec: durationSec,
+        }),
+      };
+    }
+    const decodedBufferDurationSec = sourceSampleCount / sampleRate;
     const energies: Array<number | null> = [];
     const timestamps: Array<number | null> = [];
     let clippingSamples = 0;
@@ -638,16 +757,23 @@ async function decodeAudioMetrics(file: File, signal?: AbortSignal): Promise<Aud
 
     for (let windowIndex = 0; windowIndex < SAMPLE_WINDOWS; windowIndex++) {
       throwIfAborted(signal);
-      const start = Math.floor((durationSec * windowIndex * sampleRate) / SAMPLE_WINDOWS);
+      const start = Math.floor(
+        (decodedBufferDurationSec * windowIndex * sampleRate) / SAMPLE_WINDOWS,
+      );
       const end = Math.min(
-        channels[0]?.length ?? 0,
-        Math.floor((durationSec * (windowIndex + 1) * sampleRate) / SAMPLE_WINDOWS),
+        sourceSampleCount,
+        Math.floor((decodedBufferDurationSec * (windowIndex + 1) * sampleRate) / SAMPLE_WINDOWS),
       );
       let squareSum = 0;
       let count = 0;
+      let hasInvalidSample = false;
       for (const channel of channels) {
         for (let sampleIndex = start; sampleIndex < end; sampleIndex += 4) {
-          const sample = channel[sampleIndex] ?? 0;
+          const sample = channel[sampleIndex];
+          if (sample === undefined || !Number.isFinite(sample)) {
+            hasInvalidSample = true;
+            continue;
+          }
           squareSum += sample * sample;
           if (Math.abs(sample) >= 0.999) clippingSamples++;
           count++;
@@ -656,6 +782,11 @@ async function decodeAudioMetrics(file: File, signal?: AbortSignal): Promise<Aud
       if (count === 0) {
         energies.push(null);
         timestamps.push(null);
+        continue;
+      }
+      if (hasInvalidSample) {
+        energies.push(null);
+        timestamps.push(Number(((start + end) / 2 / sampleRate).toFixed(3)));
         continue;
       }
       const rms = Math.sqrt(squareSum / count);
@@ -668,38 +799,67 @@ async function decodeAudioMetrics(file: File, signal?: AbortSignal): Promise<Aud
       maxRms = Math.max(maxRms, rms);
     }
 
-    if (measuredWindows === 0)
-      return unavailableAudio("Decoded audio is too short to produce a measurable sample window.");
     const normalized = energies.map((value) =>
       value === null ? null : maxRms > 0 ? clamp(value / maxRms, 0, 1) : 0,
     );
+    let featureResult: AudioFeatureResult;
+    try {
+      featureResult = await analyzeAudioChannels(channels, sampleRate, signal);
+    } catch (error) {
+      if (isAbortError(error)) throw error;
+      featureResult = createUnavailableAudioFeatureResult(
+        "PROCESSING_FAILED",
+        error instanceof Error
+          ? `Audio feature extraction failed: ${error.message}`
+          : "Audio feature extraction failed unexpectedly.",
+        {
+          sourceSampleRateHz: sampleRate,
+          channelCount: channels.length,
+          sourceDurationSec: durationSec,
+        },
+      );
+    }
     const sampledRmsRangeDb =
       maxRms === 0 ? 0 : clamp(20 * Math.log10(maxRms / Math.max(1e-4, minRms)), 0, 80);
+    const audioSamples16k =
+      typeof Worker !== "undefined" && featureResult.status === "AVAILABLE"
+        ? downsampleMonoTo16k(channels, sampleRate)
+        : null;
     return {
       available: true,
       unavailableReason: null,
-      durationSec,
-      sampledRmsRangeDb: Number(sampledRmsRangeDb.toFixed(1)),
+      durationSec: decodedBufferDurationSec,
+      sampledRmsRangeDb: measuredWindows === 0 ? null : Number(sampledRmsRangeDb.toFixed(1)),
       energySeries: normalized,
       timestamps,
       clippingSampleFraction: sampledCount > 0 ? clippingSamples / sampledCount : 0,
       silentWindowFraction: measuredWindows > 0 ? silentWindows / measuredWindows : null,
+      featureResult,
+      audioSamples16k,
     };
   } catch (error) {
     if (isAbortError(error)) throw error;
-    return unavailableAudio(
+    const reason =
       error instanceof Error
         ? `Audio stream could not be decoded: ${error.message}`
-        : "Audio stream could not be decoded.",
-    );
+        : "Audio stream could not be decoded.";
+    return unavailableAudio(reason, "DECODE_FAILED");
   } finally {
-    channels.forEach((channel) => channel.fill(0));
+    if (
+      audioBuffer &&
+      Number.isSafeInteger(audioBuffer.numberOfChannels) &&
+      audioBuffer.numberOfChannels >= 0
+    ) {
+      for (let channelIndex = 0; channelIndex < audioBuffer.numberOfChannels; channelIndex++) {
+        audioBuffer.getChannelData(channelIndex).fill(0);
+      }
+    }
     channels = [];
     audioBuffer = null;
     if (sourceBuffer && sourceBuffer.byteLength > 0) new Uint8Array(sourceBuffer).fill(0);
     sourceBuffer = null;
     if (context && context.state !== "closed") {
-      await context.close();
+      await context.close().catch(() => undefined);
     }
     context = null;
   }
@@ -852,9 +1012,14 @@ export async function runBrowserForensicAnalysis(
   onProgress?: (stage: ForensicProgressStage, percent: number) => void,
   signal?: AbortSignal,
   onFaceSampling?: (result: FaceSamplingResult) => void,
+  onFaceEvidenceBundle?: (bundle: EvidenceBundle) => void,
+  onEvidenceBundle?: (bundle: EvidenceBundle) => void,
+  onRppgAcquisition?: (result: RppgAcquisitionResult) => void,
+  onRppgProcessing?: (result: RppgProcessingResult) => void,
 ): Promise<ForensicAnalysisReport> {
   throwIfAborted(signal);
   onProgress?.("INSPECTING_FILE", 5);
+  throwIfAborted(signal);
   const inspection = await validateFileBeforeUse(file, "media", signal);
   if (inspection.status !== "CLEAN") {
     throw new Error(
@@ -863,7 +1028,9 @@ export async function runBrowserForensicAnalysis(
   }
 
   onProgress?.("CHECKING_MEDIA_LIMITS", 12);
+  throwIfAborted(signal);
   let sha256 = "";
+  const collectFaceEvidence = Boolean(onFaceSampling || onFaceEvidenceBundle || onRppgAcquisition);
   const videoMetrics = await sampleVideoFrames(
     file,
     inspection.mimeType,
@@ -872,18 +1039,21 @@ export async function runBrowserForensicAnalysis(
       sha256 = await computeFileSha256(file, signal);
     },
     signal,
-    onFaceSampling ? new FaceSampler(signal) : undefined,
+    collectFaceEvidence ? new FaceSampler(signal) : undefined,
   );
   throwIfAborted(signal);
   if (!sha256) throw new Error("Media integrity could not be verified.");
   const scanResult: MediaScanResult & { sha256: string } = { ...inspection, sha256 };
 
   onProgress?.("DECODING_MEDIA", 62);
+  throwIfAborted(signal);
   const audioMetrics = await decodeAudioMetrics(file, signal);
   throwIfAborted(signal);
   const hasAudio = audioMetrics.available;
+  let faceEvidenceBundle: EvidenceBundle | null = null;
 
   onProgress?.("QUALITY_ASSESSMENT", 78);
+  throwIfAborted(signal);
   const quality = assessForensicQuality({
     durationSec: videoMetrics.durationSec,
     width: videoMetrics.width,
@@ -900,14 +1070,200 @@ export async function runBrowserForensicAnalysis(
     audioMetrics.energySeries,
     videoMetrics.frameChanges,
   );
-  if (onFaceSampling) {
+  if (collectFaceEvidence) {
     onProgress?.("FACE_QUALITY_ASSESSMENT", 84);
-    onFaceSampling(
-      createFaceSamplingResult(videoMetrics.faceObservations, videoMetrics.faceProcessorStatus),
+    throwIfAborted(signal);
+    const faceSamplingResult = createFaceSamplingResult(
+      videoMetrics.faceObservations,
+      videoMetrics.faceProcessorStatus,
     );
+    onFaceSampling?.(faceSamplingResult);
+    throwIfAborted(signal);
+    faceEvidenceBundle = createFaceEvidenceBundle(faceSamplingResult);
+    throwIfAborted(signal);
+    onFaceEvidenceBundle?.(faceEvidenceBundle);
+    throwIfAborted(signal);
+  }
+
+  if (videoMetrics.rppgAcquisition) {
+    onProgress?.("RPPG_ACQUISITION", 88);
+    throwIfAborted(signal);
+    onRppgAcquisition?.(videoMetrics.rppgAcquisition);
+  } else if (onRppgAcquisition) {
+    onProgress?.("RPPG_ACQUISITION", 88);
+  }
+
+  let rppgProcessingResult: RppgProcessingResult | null = null;
+  if (onRppgProcessing) {
+    onProgress?.("RPPG_PROCESSING", 89);
+    throwIfAborted(signal);
+    rppgProcessingResult = processRppgObservations({
+      observations: videoMetrics.rppgAcquisition?.observations ?? [],
+      processorStatus: videoMetrics.rppgAcquisition?.processorStatus ?? "UNAVAILABLE",
+      ...(videoMetrics.rppgAcquisition
+        ? { spatialStability: videoMetrics.rppgAcquisition.spatialStability }
+        : {}),
+      cancelled: signal?.aborted,
+    });
+    onRppgProcessing(rppgProcessingResult);
+  }
+
+  if (onEvidenceBundle) {
+    throwIfAborted(signal);
+    const audioEvidenceBundle = createAudioEvidenceBundle(audioMetrics.featureResult);
+    const audioTimestamps = audioMetrics.timestamps.filter(
+      (timestamp): timestamp is number =>
+        timestamp !== null && Number.isFinite(timestamp) && timestamp >= 0,
+    );
+    const videoTimestamps = videoMetrics.timestamps.filter(
+      (timestamp): timestamp is number => Number.isFinite(timestamp) && timestamp >= 0,
+    );
+    const millisecondTimeBase = rationalTimeBase(1, 1000);
+    const audioCoverage =
+      audioTimestamps.length > 0
+        ? rationalInterval(
+            normalizeTimestampTicks(
+              Math.round(Math.min(...audioTimestamps) * 1000),
+              millisecondTimeBase,
+            ),
+            normalizeTimestampTicks(
+              Math.round(Math.max(...audioTimestamps) * 1000),
+              millisecondTimeBase,
+            ),
+          )
+        : null;
+    const videoCoverage =
+      videoTimestamps.length > 0
+        ? rationalInterval(
+            normalizeTimestampTicks(
+              Math.round(Math.min(...videoTimestamps) * 1000),
+              millisecondTimeBase,
+            ),
+            normalizeTimestampTicks(
+              Math.round(Math.max(...videoTimestamps) * 1000),
+              millisecondTimeBase,
+            ),
+          )
+        : null;
+    const audioMapping: StreamTimelineMapping = {
+      analysisRunId: sha256,
+      sourceMediaSha256: sha256,
+      stream: "AUDIO",
+      timelineId: "audio-decoded-buffer-relative",
+      origin: "UNSPECIFIED",
+      mappingStatus: hasAudio && audioCoverage ? "UNKNOWN" : "INVALID",
+      mappingMethod: "Web Audio decodeAudioData() relative sample clock",
+      mappingVersion: "meetshield-audio-clock-v1",
+      timeBase: millisecondTimeBase,
+      coverage: audioCoverage,
+      gaps: [],
+      discontinuities: [],
+      uncertainty: null,
+      coverageComplete: false,
+      verifiedCommonOriginId: null,
+      decoderProvenance: "Web Audio BaseAudioContext.decodeAudioData",
+      container: null,
+      codec: null,
+      codecBoundaryTreatment: "UNVERIFIED",
+      primingSamples: null,
+      preSkipSamples: null,
+      finalDiscardSamples: null,
+      editListVerified: false,
+      gapHandlingVerified: false,
+    };
+    const videoMapping: StreamTimelineMapping = {
+      analysisRunId: sha256,
+      sourceMediaSha256: sha256,
+      stream: "VIDEO",
+      timelineId: "video-html-media-timeline",
+      origin: "HTML_MEDIA_TIMELINE",
+      mappingStatus: videoCoverage ? "INCOMPLETE" : "INVALID",
+      mappingMethod: "HTMLMediaElement target seek and post-seek currentTime",
+      mappingVersion: "meetshield-video-clock-v1",
+      timeBase: millisecondTimeBase,
+      coverage: videoCoverage,
+      gaps: [],
+      discontinuities: [],
+      uncertainty: null,
+      coverageComplete: false,
+      verifiedCommonOriginId: null,
+      decoderProvenance: "HTMLMediaElement + HTMLVideoElement seek",
+      container: null,
+      codec: null,
+      codecBoundaryTreatment: "UNVERIFIED",
+      primingSamples: null,
+      preSkipSamples: null,
+      finalDiscardSamples: null,
+      editListVerified: false,
+      gapHandlingVerified: false,
+    };
+    const synchronizationAlignment = alignStreamMappings({
+      analysisRunId: sha256,
+      sourceMediaSha256: sha256,
+      audio: audioMapping,
+      video: videoMapping,
+      ...(signal?.aborted ? { cancelled: true } : {}),
+    });
+    const synchronizationBundle = createSynchronizationEvidenceBundle(synchronizationAlignment);
+    const rppgBundle = videoMetrics.rppgAcquisition
+      ? createRppgEvidenceBundle(videoMetrics.rppgAcquisition)
+      : null;
+    const rppgProcessingBundle =
+      onRppgProcessing && videoMetrics.rppgAcquisition && rppgProcessingResult
+        ? createRppgProcessingEvidenceBundle(rppgProcessingResult)
+        : null;
+    let modelScreeningSnapshot = createPretrainedModelScreeningProvider().inspectAvailability();
+    if (
+      typeof Worker !== "undefined" &&
+      (videoMetrics.visualScreeningTensor ||
+        (hasAudio && audioMetrics.audioSamples16k && audioMetrics.audioSamples16k.length > 0))
+    ) {
+      const screeningRunner = new BrowserModelScreeningRunner();
+      try {
+        if (videoMetrics.visualScreeningTensor) {
+          await screeningRunner.scoreVisualTensor(videoMetrics.visualScreeningTensor, signal);
+        }
+        throwIfAborted(signal);
+        if (hasAudio && audioMetrics.audioSamples16k && audioMetrics.audioSamples16k.length > 0) {
+          await screeningRunner.scoreAudio16kSamples(audioMetrics.audioSamples16k, signal);
+        }
+        modelScreeningSnapshot = screeningRunner.getSnapshot();
+      } catch (error) {
+        if (isAbortError(error)) throw error;
+      } finally {
+        screeningRunner.close();
+        videoMetrics.visualScreeningTensor?.fill(0);
+        audioMetrics.audioSamples16k?.fill(0);
+      }
+    }
+    const modelScreeningRecords = buildModelScreeningEvidenceRecords(
+      modelScreeningSnapshot,
+      videoMetrics.durationSec,
+    );
+    const combinedEvidenceBundle = EvidenceBundleSchema.parse({
+      schemaVersion: audioEvidenceBundle.schemaVersion,
+      evidence: [
+        ...(faceEvidenceBundle?.evidence ?? []),
+        ...audioEvidenceBundle.evidence,
+        ...synchronizationBundle.evidence,
+        ...(rppgBundle?.evidence ?? []),
+        ...(rppgProcessingBundle?.evidence ?? []),
+        ...modelScreeningRecords,
+      ],
+      ruleTraces: [
+        ...(faceEvidenceBundle?.ruleTraces ?? []),
+        ...audioEvidenceBundle.ruleTraces,
+        ...synchronizationBundle.ruleTraces,
+        ...(rppgBundle?.ruleTraces ?? []),
+        ...(rppgProcessingBundle?.ruleTraces ?? []),
+      ],
+    });
+    onEvidenceBundle(addConservativeFusionOutcome(combinedEvidenceBundle));
+    throwIfAborted(signal);
   }
 
   onProgress?.("EVIDENCE_MAPPING", 90);
+  throwIfAborted(signal);
   const timeline = mapForensicTimeline(
     videoMetrics.timestamps,
     audioMetrics.timestamps,
@@ -916,11 +1272,12 @@ export async function runBrowserForensicAnalysis(
   );
 
   onProgress?.("FINALIZING", 100);
+  throwIfAborted(signal);
   const findings = quality.findings;
   const limitations = [
     "This browser-only sampler is not scientifically validated and does not determine authenticity, identity, or fraud.",
     "Activity correlation pairs equal normalized window indices, not aligned timestamps; it is not an AV synchronization measurement, and decoded track offsets may not be preserved.",
-    "Face landmarks, face visibility/coverage, native frame rate, mouth-motion alignment, and rPPG are unavailable and were not measured.",
+    "Face geometry, visibility/coverage, and experimental optical-frequency processing may be reported in separate versioned evidence branches; they do not establish identity, authenticity, or physiological state. Native frame rate, mouth-motion alignment, and verified audio/video source-clock mapping remain unavailable.",
     "Structural file checks and SHA-256 integrity verification are not malware scanning or chain-of-custody controls.",
   ];
 
@@ -954,7 +1311,7 @@ export async function runBrowserForensicAnalysis(
       rPPG: {
         status: "UNAVAILABLE",
         reason:
-          "No face-landmark detector or validated face-region physiological-signal pipeline is available.",
+          "No validated physiological rPPG estimate is available; experimental optical-frequency evidence may be reported separately.",
       },
       limitations,
     },
@@ -963,7 +1320,7 @@ export async function runBrowserForensicAnalysis(
       videoTimestampBasis:
         "HTMLVideoElement media timeline; sample timestamps are target seek positions in seconds.",
       audioTimestampBasis:
-        "Decoded audio is bucketed from zero; container track offsets are unverified and are not used as AV-sync evidence.",
+        "Audio times are relative to the first decoded AudioBuffer sample; mapping to original media timestamps and container track offsets is unavailable and is not AV-sync evidence.",
       activityCorrelationBasis:
         "Pearson correlation across equal normalized window indices only; timestamps and track offsets are not aligned.",
     },

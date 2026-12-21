@@ -16,6 +16,11 @@ dist-ssr
 .nitro
 *.local
 
+# Browser validation artifacts
+test-results/
+playwright-report/
+blob-report/
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
@@ -23,6 +28,7 @@ dist-ssr
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
+.lovable/
 .idea
 .DS_Store
 *.suo
@@ -30,3 +36,15 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local research environments, datasets, and experiment outputs
+research/.venv/
+research/**/__pycache__/
+research/**/*.py[cod]
+research/**/*.egg-info/
+research/data/raw/
+research/data/processed/
+research/results/*
+!research/results/README.md
+!research/results/*-eval-*.json
+research/reports/generated/

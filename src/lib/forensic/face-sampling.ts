@@ -123,10 +123,10 @@ export function aggregateFaceObservations(
       ? null
       : faceSizeRatios.reduce((sum, value) => sum + value, 0) / faceSizeRatios.length;
 
-  const timestamped = observations
+  const timestampedInOrder = observations
     .map((observation) => observation.actualTimestampSec)
-    .filter((timestamp): timestamp is number => timestamp !== null)
-    .sort((a, b) => a - b);
+    .filter((timestamp): timestamp is number => timestamp !== null);
+  const timestamped = [...timestampedInOrder].sort((a, b) => a - b);
   const uniqueTimestamps = [...new Set(timestamped)];
   const gaps = uniqueTimestamps
     .slice(1)
@@ -142,6 +142,15 @@ export function aggregateFaceObservations(
   const invalidTimestampCount = observations.filter(
     (observation) => observation.status === "INVALID_TIMESTAMP",
   ).length;
+  const hasDuplicateTimestamps = uniqueTimestamps.length !== timestampedInOrder.length;
+  const isNonMonotonic = timestampedInOrder.some(
+    (timestamp, index) => index > 0 && timestamp <= (timestampedInOrder[index - 1] ?? timestamp),
+  );
+  const timestampsValid =
+    timestampedInOrder.length > 0 &&
+    invalidTimestampCount === 0 &&
+    !hasDuplicateTimestamps &&
+    !isNonMonotonic;
   const timestampGapCount = gaps.filter((gap) => gap > 0.001).length + invalidTimestampCount;
 
   const insufficient =
@@ -151,7 +160,8 @@ export function aggregateFaceObservations(
     landmarkFraction < FACE_PROVISIONAL_MIN_LANDMARK_COVERAGE ||
     geometryFraction === null ||
     geometryFraction < FACE_PROVISIONAL_MIN_LANDMARK_COVERAGE ||
-    multipleFace > 0;
+    multipleFace > 0 ||
+    !timestampsValid;
   const status = insufficient ? "INSUFFICIENT_QUALITY" : "AVAILABLE";
 
   const conditions = [
@@ -166,7 +176,7 @@ export function aggregateFaceObservations(
     },
     {
       id: "TIMESTAMP_VALID" as const,
-      status: timestampGapCount === 0 ? ("PASS" as const) : ("FAIL" as const),
+      status: timestampsValid ? ("PASS" as const) : ("FAIL" as const),
       description: "Valid observed timestamps form continuous, ordered source-media positions.",
       observed: `${timestampGapCount} timestamp gaps; longest gap ${longestGap?.toFixed(3) ?? "null"} seconds`,
     },

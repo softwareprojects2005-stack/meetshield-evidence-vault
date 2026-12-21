@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meetshield.local/research/schemas/modality_result.schema.json",
+  "title": "MeetShield research modality result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "result_id",
+    "run_id",
+    "modality",
+    "dataset_name",
+    "dataset_version",
+    "sample_id",
+    "sample_unit",
+    "evaluation_scope",
+    "result_status",
+    "metrics",
+    "uncertainty",
+    "quality",
+    "provenance_reference",
+    "abstention_reason"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "result_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "modality": {
+      "enum": ["VISUAL", "AUDIO", "AV_SYNC", "RPPG", "FUSION"]
+    },
+    "dataset_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "dataset_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "sample_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "subject_id": {
+      "type": ["string", "null"],
+      "maxLength": 128
+    },
+    "sample_unit": {
+      "enum": ["FRAME", "VIDEO", "CLIP", "SEGMENT", "SESSION", "SUBJECT"]
+    },
+    "evaluation_scope": {
+      "enum": [
+        "WITHIN_DATASET",
+        "CROSS_DATASET",
+        "LOCKED_TEST",
+        "EXPLORATORY",
+        "SOFTWARE_TEST_ONLY"
+      ]
+    },
+    "result_status": {
+      "enum": ["AVAILABLE", "ABSTAINED", "FAILED", "UNAVAILABLE"]
+    },
+    "metrics": {
+      "type": "object",
+      "maxProperties": 128,
+      "additionalProperties": {
+        "type": ["number", "null"]
+      }
+    },
+    "uncertainty": {
+      "type": "object",
+      "maxProperties": 64,
+      "additionalProperties": {
+        "type": ["number", "null", "string"]
+      }
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "coverage", "conditions"],
+      "properties": {
+        "status": {
+          "enum": ["ACCEPTED", "LIMITED", "REJECTED", "UNKNOWN", "UNAVAILABLE"]
+        },
+        "coverage": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "conditions": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    "provenance_reference": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048
+    },
+    "abstention_reason": {
+      "type": ["string", "null"],
+      "maxLength": 256
+    }
+  }
+}

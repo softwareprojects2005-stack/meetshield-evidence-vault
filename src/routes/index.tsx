@@ -7,7 +7,7 @@ import { LandingPage } from "@/components/landing/LandingPage";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MeetShield | On-Device Media Review & Case Vault" },
+      { title: "MeetShield" },
       {
         name: "description",
         content:

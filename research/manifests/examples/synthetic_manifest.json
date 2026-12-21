@@ -1,0 +1,80 @@
+[
+  {
+    "schema_version": "1.0.0",
+    "sample_id": "synthetic-train-a",
+    "dataset_name": "SYNTHETIC_SOFTWARE_FIXTURE",
+    "dataset_version": "1",
+    "source_video_id": { "status": "KNOWN", "value": "source-train-a" },
+    "subject_id": { "status": "KNOWN", "value": "subject-train-a" },
+    "original_media_id": { "status": "KNOWN", "value": "original-train-a" },
+    "video_label": "GENUINE",
+    "audio_label": "UNAVAILABLE",
+    "av_manipulation_label": "UNKNOWN",
+    "known_sync_offset_ms": { "status": "UNAVAILABLE", "value": null },
+    "physiological_reference_available": "UNAVAILABLE",
+    "reference_signal_type": "UNAVAILABLE",
+    "manipulation_method": { "status": "UNAVAILABLE", "value": null },
+    "compression_condition": { "status": "KNOWN", "value": "synthetic-metadata-only" },
+    "split": "TRAIN",
+    "file_sha256": {
+      "status": "KNOWN",
+      "value": "0000000000000000000000000000000000000000000000000000000000000001"
+    },
+    "license_reference": "internal software fixture; contains no licensed media",
+    "provenance_reference": "research/tests/test_harness.py",
+    "derivative_relationships": [],
+    "dataset_annotations": { "synthetic_fixture": true, "use": "SOFTWARE_TEST_ONLY" }
+  },
+  {
+    "schema_version": "1.0.0",
+    "sample_id": "synthetic-validation-a",
+    "dataset_name": "SYNTHETIC_SOFTWARE_FIXTURE",
+    "dataset_version": "1",
+    "source_video_id": { "status": "KNOWN", "value": "source-validation-a" },
+    "subject_id": { "status": "KNOWN", "value": "subject-validation-a" },
+    "original_media_id": { "status": "KNOWN", "value": "original-validation-a" },
+    "video_label": "MANIPULATED",
+    "audio_label": "UNAVAILABLE",
+    "av_manipulation_label": "UNKNOWN",
+    "known_sync_offset_ms": { "status": "UNAVAILABLE", "value": null },
+    "physiological_reference_available": "UNAVAILABLE",
+    "reference_signal_type": "UNAVAILABLE",
+    "manipulation_method": { "status": "KNOWN", "value": "synthetic-control" },
+    "compression_condition": { "status": "KNOWN", "value": "synthetic-metadata-only" },
+    "split": "VALIDATION",
+    "file_sha256": {
+      "status": "KNOWN",
+      "value": "0000000000000000000000000000000000000000000000000000000000000002"
+    },
+    "license_reference": "internal software fixture; contains no licensed media",
+    "provenance_reference": "research/tests/test_harness.py",
+    "derivative_relationships": [],
+    "dataset_annotations": { "synthetic_fixture": true, "use": "SOFTWARE_TEST_ONLY" }
+  },
+  {
+    "schema_version": "1.0.0",
+    "sample_id": "synthetic-test-a",
+    "dataset_name": "SYNTHETIC_SOFTWARE_FIXTURE",
+    "dataset_version": "1",
+    "source_video_id": { "status": "KNOWN", "value": "source-test-a" },
+    "subject_id": { "status": "KNOWN", "value": "subject-test-a" },
+    "original_media_id": { "status": "KNOWN", "value": "original-test-a" },
+    "video_label": "GENUINE",
+    "audio_label": "UNAVAILABLE",
+    "av_manipulation_label": "UNKNOWN",
+    "known_sync_offset_ms": { "status": "UNAVAILABLE", "value": null },
+    "physiological_reference_available": "UNAVAILABLE",
+    "reference_signal_type": "UNAVAILABLE",
+    "manipulation_method": { "status": "UNAVAILABLE", "value": null },
+    "compression_condition": { "status": "KNOWN", "value": "synthetic-metadata-only" },
+    "split": "TEST",
+    "file_sha256": {
+      "status": "KNOWN",
+      "value": "0000000000000000000000000000000000000000000000000000000000000003"
+    },
+    "license_reference": "internal software fixture; contains no licensed media",
+    "provenance_reference": "research/tests/test_harness.py",
+    "derivative_relationships": [],
+    "dataset_annotations": { "synthetic_fixture": true, "use": "SOFTWARE_TEST_ONLY" }
+  }
+]

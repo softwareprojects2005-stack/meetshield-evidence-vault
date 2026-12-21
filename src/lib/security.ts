@@ -26,7 +26,7 @@ export const ProfileSettingsSchema = z.object({
   bio: z.string().trim().max(500).default(""),
   preferences: z.object({
     theme: z.enum(["light", "dark", "system"]),
-    language: z.enum(["en", "es", "fr", "de", "ja"]),
+    language: z.enum(["en", "es"]),
     timezone: z.string().trim().min(1).max(80),
     notifications: z.object({
       caseStatusChanges: z.boolean(),
@@ -48,7 +48,8 @@ export const ReviewDecisionInputSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["comment"],
-        message: "Provide a brief rationale (at least 5 characters) when rejecting, flagging, or escalating.",
+        message:
+          "Provide a brief rationale (at least 5 characters) when rejecting, flagging, or escalating.",
       });
     }
   });
@@ -70,7 +71,9 @@ export const RetentionUpdateSchema = z.object({
 export class RateLimitError extends Error {
   readonly retryAfterMs: number;
   constructor(action: string, retryAfterMs: number) {
-    super(`Rate limit exceeded for ${action}. Please wait ${Math.ceil(retryAfterMs / 1000)}s and try again.`);
+    super(
+      `Rate limit exceeded for ${action}. Please wait ${Math.ceil(retryAfterMs / 1000)}s and try again.`,
+    );
     this.name = "RateLimitError";
     this.retryAfterMs = retryAfterMs;
   }
@@ -79,7 +82,11 @@ export class RateLimitError extends Error {
 export class SlidingWindowRateLimiter {
   private readonly buckets = new Map<string, number[]>();
 
-  check(key: string, limit: number, windowMs: number): { allowed: boolean; remaining: number; retryAfterMs: number } {
+  check(
+    key: string,
+    limit: number,
+    windowMs: number,
+  ): { allowed: boolean; remaining: number; retryAfterMs: number } {
     const now = Date.now();
     const cutoff = now - windowMs;
     const timestamps = (this.buckets.get(key) ?? []).filter((ts) => ts > cutoff);
@@ -138,38 +145,84 @@ type SupportedFileRule = {
 
 const SUPPORTED_FILE_RULES: readonly SupportedFileRule[] = [
   { extensions: ["mp4"], mimeTypes: ["video/mp4"], detectedFormat: "MP4/MOV", kind: "media" },
-  { extensions: ["mov"], mimeTypes: ["video/quicktime", "video/mp4"], detectedFormat: "MP4/MOV", kind: "media" },
-  { extensions: ["webm"], mimeTypes: ["video/webm", "audio/webm"], detectedFormat: "WEBM", kind: "media" },
-  { extensions: ["wav"], mimeTypes: ["audio/wav", "audio/x-wav"], detectedFormat: "WAV", kind: "media" },
-  { extensions: ["mp3"], mimeTypes: ["audio/mpeg", "audio/mp3"], detectedFormat: "MP3", kind: "media" },
+  {
+    extensions: ["mov"],
+    mimeTypes: ["video/quicktime", "video/mp4"],
+    detectedFormat: "MP4/MOV",
+    kind: "media",
+  },
+  {
+    extensions: ["webm"],
+    mimeTypes: ["video/webm", "audio/webm"],
+    detectedFormat: "WEBM",
+    kind: "media",
+  },
+  {
+    extensions: ["wav"],
+    mimeTypes: ["audio/wav", "audio/x-wav"],
+    detectedFormat: "WAV",
+    kind: "media",
+  },
+  {
+    extensions: ["mp3"],
+    mimeTypes: ["audio/mpeg", "audio/mp3"],
+    detectedFormat: "MP3",
+    kind: "media",
+  },
   { extensions: ["ogg", "oga"], mimeTypes: ["audio/ogg"], detectedFormat: "OGG", kind: "media" },
   { extensions: ["png"], mimeTypes: ["image/png"], detectedFormat: "PNG", kind: "avatar" },
-  { extensions: ["jpg", "jpeg"], mimeTypes: ["image/jpeg"], detectedFormat: "JPEG", kind: "avatar" },
+  {
+    extensions: ["jpg", "jpeg"],
+    mimeTypes: ["image/jpeg"],
+    detectedFormat: "JPEG",
+    kind: "avatar",
+  },
   { extensions: ["webp"], mimeTypes: ["image/webp"], detectedFormat: "WEBP", kind: "avatar" },
 ];
 
 function detectMagicSignature(bytes: Uint8Array): string | null {
   if (bytes.length < 4) return null;
   // PNG: 89 50 4E 47
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "PNG";
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47)
+    return "PNG";
   // JPEG: FF D8 FF
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "JPEG";
   // RIFF (WAV / WEBP / AVI)
   if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
-    if (bytes.length >= 12 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+    if (
+      bytes.length >= 12 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    ) {
       return "WEBP";
     }
-    if (bytes.length >= 12 && bytes[8] === 0x57 && bytes[9] === 0x41 && bytes[10] === 0x56 && bytes[11] === 0x45) {
+    if (
+      bytes.length >= 12 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x41 &&
+      bytes[10] === 0x56 &&
+      bytes[11] === 0x45
+    ) {
       return "WAV";
     }
     return "RIFF";
   }
   // WebM / Matroska EBML: 1A 45 DF A3
-  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return "WEBM";
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3)
+    return "WEBM";
   // Ogg: OggS
-  if (bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53) return "OGG";
+  if (bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53)
+    return "OGG";
   // MP4 / QuickTime MOV: offset 4..7 == 'ftyp'
-  if (bytes.length >= 8 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+  if (
+    bytes.length >= 8 &&
+    bytes[4] === 0x66 &&
+    bytes[5] === 0x74 &&
+    bytes[6] === 0x79 &&
+    bytes[7] === 0x70
+  ) {
     return "MP4/MOV";
   }
   // MP3 ID3 tag or MPEG frame sync
@@ -181,7 +234,8 @@ function detectMagicSignature(bytes: Uint8Array): string | null {
   }
   // Executable signatures (PE MZ, ELF, Mach-O, Zip/JAR) explicitly rejected
   if (bytes[0] === 0x4d && bytes[1] === 0x5a) return "EXECUTABLE_PE";
-  if (bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46) return "EXECUTABLE_ELF";
+  if (bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46)
+    return "EXECUTABLE_ELF";
   return null;
 }
 
@@ -195,7 +249,10 @@ export async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
     .join("");
 }
 
-export async function readBlobAsArrayBuffer(blob: Blob, signal?: AbortSignal): Promise<ArrayBuffer> {
+export async function readBlobAsArrayBuffer(
+  blob: Blob,
+  signal?: AbortSignal,
+): Promise<ArrayBuffer> {
   throwIfAborted(signal);
   if (signal && typeof FileReader !== "undefined") {
     return new Promise<ArrayBuffer>((resolve, reject) => {
@@ -290,8 +347,11 @@ export async function validateFileBeforeUse(
   const maxBytes = kind === "avatar" ? MAX_AVATAR_BYTES : MAX_MEDIA_BYTES;
   const checkedAt = new Date().toISOString();
   const declaredMime = file.type.trim().toLowerCase();
+  const mimeEssence = declaredMime.split(";", 1)[0]?.trim() ?? "";
   const extension = fileExtension(file.name);
-  const rule = SUPPORTED_FILE_RULES.find((candidate) => candidate.kind === kind && candidate.extensions.includes(extension));
+  const rule = SUPPORTED_FILE_RULES.find(
+    (candidate) => candidate.kind === kind && candidate.extensions.includes(extension),
+  );
   const mimeType = declaredMime || rule?.mimeTypes[0] || "application/octet-stream";
 
   throwIfAborted(signal);
@@ -311,8 +371,13 @@ export async function validateFileBeforeUse(
     return rejectedInspection(file, mimeType, checkedAt, `Unsupported ${kind} file extension.`);
   }
 
-  if (declaredMime && !rule.mimeTypes.includes(declaredMime)) {
-    return rejectedInspection(file, mimeType, checkedAt, "File extension and declared MIME type do not match.");
+  if (declaredMime && !rule.mimeTypes.includes(mimeEssence)) {
+    return rejectedInspection(
+      file,
+      mimeType,
+      checkedAt,
+      "File extension and declared MIME type do not match.",
+    );
   }
 
   throwIfAborted(signal);

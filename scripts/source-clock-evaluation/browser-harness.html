@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MeetShield source-clock evaluation</title>
+    <link rel="stylesheet" href="/browser-harness.css" />
+    <script type="module" src="/browser-harness.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <h1>MeetShield source-clock evaluation</h1>
+      <p>
+        Synthetic media stays on this machine and is served only from localhost. This isolated
+        harness does not call the production forensic pipeline.
+      </p>
+      <div class="actions">
+        <button id="run" type="button">Run evaluation</button>
+        <button id="download" type="button" disabled>Download JSON results</button>
+      </div>
+      <p id="status" role="status">Waiting for local fixture manifest and candidate library.</p>
+      <pre id="output" aria-label="Evaluation output"></pre>
+    </main>
+  </body>
+</html>

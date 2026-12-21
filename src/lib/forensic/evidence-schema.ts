@@ -24,6 +24,7 @@ const NullableFiniteNumberSchema = FiniteNumberSchema.nullable();
 
 export const EvidenceBranchSchema = z.enum([
   "MEDIA_QUALITY",
+  "AUDIO_SIGNAL",
   "AUDIO_VIDEO_SYNCHRONIZATION",
   "FACE_MOTION",
   "RPPG",
@@ -54,10 +55,25 @@ export const SourceMediaTimeIntervalSchema = z
     timeBase: SourceMediaTimeBaseSchema,
     startSec: z.number().finite().nonnegative(),
     endSec: z.number().finite().nonnegative(),
+    requestedStartSec: z.number().finite().nonnegative().optional(),
+    requestedEndSec: z.number().finite().nonnegative().optional(),
   })
   .refine((interval) => interval.endSec >= interval.startSec, {
     message: "Source-media interval end must be at or after its start.",
     path: ["endSec"],
+  })
+  .superRefine((interval, context) => {
+    if (
+      interval.requestedStartSec !== undefined &&
+      interval.requestedEndSec !== undefined &&
+      interval.requestedEndSec < interval.requestedStartSec
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "Requested source-media interval end must be at or after its start.",
+        path: ["requestedEndSec"],
+      });
+    }
   });
 
 export const QualityConditionSchema = z.object({

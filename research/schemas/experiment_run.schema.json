@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meetshield.local/research/schemas/experiment_run.schema.json",
+  "title": "MeetShield local experiment run metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "timestamp_utc",
+    "milestone",
+    "modality",
+    "dataset_name",
+    "dataset_version",
+    "split_manifest_sha256",
+    "dataset_manifest_sha256",
+    "preprocessing_version",
+    "model_architecture",
+    "checkpoint_sha256",
+    "configuration_sha256",
+    "random_seed",
+    "software",
+    "hardware",
+    "execution_settings",
+    "sample_counts",
+    "metrics",
+    "confidence_intervals",
+    "abstention_count",
+    "failure_counts",
+    "artifact_references",
+    "scope",
+    "execution_status",
+    "error_details",
+    "raw_media_included",
+    "remote_access_used"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "milestone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "modality": {
+      "enum": ["VISUAL", "AUDIO", "AV_SYNC", "RPPG", "FUSION", "SOFTWARE"]
+    },
+    "dataset_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "dataset_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "split_manifest_sha256": {
+      "$ref": "#/$defs/sha256OrNull"
+    },
+    "dataset_manifest_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "preprocessing_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "model_architecture": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "checkpoint_sha256": {
+      "$ref": "#/$defs/sha256OrNull"
+    },
+    "configuration_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "random_seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "software": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["python_version", "dependency_versions"],
+      "properties": {
+        "python_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "dependency_versions": {
+          "type": "object",
+          "maxProperties": 128,
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu_model",
+        "cpu_logical_cores",
+        "gpu_model",
+        "gpu_memory_bytes",
+        "gpu_probe_status"
+      ],
+      "properties": {
+        "cpu_model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "cpu_logical_cores": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "gpu_model": {
+          "type": ["string", "null"],
+          "maxLength": 256
+        },
+        "gpu_memory_bytes": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "gpu_probe_status": {
+          "enum": ["AVAILABLE", "UNAVAILABLE", "FAILED"]
+        },
+        "gpu_probe_error_code": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        }
+      }
+    },
+    "execution_settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu_workers", "deterministic", "accelerator"],
+      "properties": {
+        "cpu_workers": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "deterministic": { "type": "boolean" },
+        "accelerator": {
+          "enum": ["CPU", "CUDA", "OTHER", "NONE"]
+        }
+      }
+    },
+    "sample_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["training", "validation", "evaluation"],
+      "properties": {
+        "training": { "type": "integer", "minimum": 0 },
+        "validation": { "type": "integer", "minimum": 0 },
+        "evaluation": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "maxProperties": 256,
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "additionalProperties": {
+        "type": ["number", "null"]
+      }
+    },
+    "confidence_intervals": {
+      "type": "object",
+      "maxProperties": 256,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lower", "upper", "confidence_level", "unit"],
+        "properties": {
+          "lower": { "type": ["number", "null"] },
+          "upper": { "type": ["number", "null"] },
+          "confidence_level": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 1
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      }
+    },
+    "abstention_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "failure_counts": {
+      "type": "object",
+      "maxProperties": 128,
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "artifact_references": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "relative_path", "sha256"],
+        "properties": {
+          "kind": {
+            "enum": ["REPORT", "METRICS", "CONFIGURATION", "CHECKPOINT", "OTHER"]
+          },
+          "relative_path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!/)(?!.*(?:^|[/\\\\])\\.\\.(?:[/\\\\]|$))(?![A-Za-z]:)(?!\\\\\\\\).+$"
+          },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "scope": {
+      "enum": ["SOFTWARE_TEST_ONLY", "EXPLORATORY", "LOCKED_FINAL"]
+    },
+    "execution_status": {
+      "enum": ["PLANNED", "RUNNING", "SUCCEEDED", "FAILED", "ABORTED"]
+    },
+    "error_details": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["error_type", "error_code", "summary"],
+          "properties": {
+            "error_type": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "error_code": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        }
+      ]
+    },
+    "raw_media_included": { "const": false },
+    "remote_access_used": { "const": false }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sha256OrNull": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

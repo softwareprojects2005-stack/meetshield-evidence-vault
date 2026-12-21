@@ -1,0 +1,371 @@
+{
+  "evaluatedAt": "2026-12-19T10:08:07.673Z",
+  "model": {
+    "id": "community-forensics-vit-int8",
+    "source": "https://huggingface.co/buildborderless/CommunityForensics-DeepfakeDet-ViT",
+    "license": "MIT",
+    "sha256": "968f113f1107d58bfc73444b6e87020e2d541780ad43b7a1ac3e3b18b86c2bbd",
+    "preprocessing": "ffmpeg scale shortest-440 bicubic + center crop 384x384 + CLIP mean/std NCHW",
+    "runtime": "onnxruntime-web/wasm (numThreads=1, CPU WASM)",
+    "initLatencyMs": 806.6
+  },
+  "dataset": {
+    "id": "OwensLab/CommunityForensics-Eval",
+    "split": "CompEval",
+    "license": "cc-by-nc-sa-4.0",
+    "sampleCount": 40,
+    "realCount": 20,
+    "syntheticCount": 20,
+    "deduplication": "Unique (real_source/model_name, image_name) across distinct dataset offsets"
+  },
+  "metrics": {
+    "threshold": 0.5,
+    "confusionMatrix": {
+      "tp": 20,
+      "tn": 20,
+      "fp": 0,
+      "fn": 0
+    },
+    "precision": 1,
+    "recall": 1,
+    "f1": 1,
+    "falsePositiveRate": 0,
+    "falseNegativeRate": 0,
+    "rocAuc": 1,
+    "prAuc": 1
+  },
+  "latency": {
+    "n": 40,
+    "meanMs": 5074.8,
+    "medianMs": 5261.2,
+    "p95Ms": 11562.2,
+    "minMs": 1015.7,
+    "maxMs": 14785.2
+  },
+  "limitations": [
+    "Small stratified slice (n=40) from CompEval for baseline verification; not a substitute for full-split benchmark certification.",
+    "Operating threshold 0.50 on sigmoid output is an uncalibrated default; domain shift on compressed webcam/conferencing streams requires calibrated thresholds."
+  ],
+  "samples": [
+    {
+      "imageName": "000000017467.jpg",
+      "label": 0,
+      "source": "coco",
+      "logit": -10.5034,
+      "score": 0,
+      "latencyMs": 5604.8
+    },
+    {
+      "imageName": "000000422235.jpg",
+      "label": 0,
+      "source": "coco",
+      "logit": -5.1482,
+      "score": 0.0058,
+      "latencyMs": 4483.5
+    },
+    {
+      "imageName": "000000124159.jpg",
+      "label": 0,
+      "source": "coco",
+      "logit": -8.3069,
+      "score": 0.0002,
+      "latencyMs": 5425.5
+    },
+    {
+      "imageName": "00021346.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -8.7548,
+      "score": 0.0002,
+      "latencyMs": 4524
+    },
+    {
+      "imageName": "00021325.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -7.6392,
+      "score": 0.0005,
+      "latencyMs": 1280.9
+    },
+    {
+      "imageName": "00021130.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -7.8477,
+      "score": 0.0004,
+      "latencyMs": 1216.8
+    },
+    {
+      "imageName": "00021154.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -11.0078,
+      "score": 0,
+      "latencyMs": 1046.7
+    },
+    {
+      "imageName": "00021979.png",
+      "label": 0,
+      "source": "LAION",
+      "logit": -7.6495,
+      "score": 0.0005,
+      "latencyMs": 1055.8
+    },
+    {
+      "imageName": "00024370.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -2.9209,
+      "score": 0.0511,
+      "latencyMs": 1071.5
+    },
+    {
+      "imageName": "00024524.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -1.7144,
+      "score": 0.1526,
+      "latencyMs": 1591
+    },
+    {
+      "imageName": "00024353.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -11.2924,
+      "score": 0,
+      "latencyMs": 1469.7
+    },
+    {
+      "imageName": "00024194.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -1.6604,
+      "score": 0.1597,
+      "latencyMs": 1448.8
+    },
+    {
+      "imageName": "00024777.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -13.7303,
+      "score": 0,
+      "latencyMs": 2953.8
+    },
+    {
+      "imageName": "000004768.tiff",
+      "label": 0,
+      "source": "RAISE",
+      "logit": -7.7356,
+      "score": 0.0004,
+      "latencyMs": 8969.3
+    },
+    {
+      "imageName": "000002977.tiff",
+      "label": 0,
+      "source": "RAISE",
+      "logit": -2.4258,
+      "score": 0.0812,
+      "latencyMs": 13332.5
+    },
+    {
+      "imageName": "000005972.tiff",
+      "label": 0,
+      "source": "RAISE",
+      "logit": -5.389,
+      "score": 0.0045,
+      "latencyMs": 11562.2
+    },
+    {
+      "imageName": "000007864.tiff",
+      "label": 0,
+      "source": "RAISE",
+      "logit": -3.8501,
+      "score": 0.0208,
+      "latencyMs": 14785.2
+    },
+    {
+      "imageName": "000003705.tiff",
+      "label": 0,
+      "source": "RAISE",
+      "logit": -9.5686,
+      "score": 0.0001,
+      "latencyMs": 8568.4
+    },
+    {
+      "imageName": "00048305.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -9.0844,
+      "score": 0.0001,
+      "latencyMs": 7128.5
+    },
+    {
+      "imageName": "00048273.jpeg",
+      "label": 0,
+      "source": "LAION",
+      "logit": -2.9202,
+      "score": 0.0512,
+      "latencyMs": 7373.2
+    },
+    {
+      "imageName": "000982.png",
+      "label": 1,
+      "source": "GALIP",
+      "logit": 14.8078,
+      "score": 1,
+      "latencyMs": 7553.2
+    },
+    {
+      "imageName": "000945.png",
+      "label": 1,
+      "source": "GALIP",
+      "logit": 11.3922,
+      "score": 1,
+      "latencyMs": 7402.7
+    },
+    {
+      "imageName": "000305.png",
+      "label": 1,
+      "source": "GALIP",
+      "logit": 13.0622,
+      "score": 1,
+      "latencyMs": 7283.6
+    },
+    {
+      "imageName": "000108.png",
+      "label": 1,
+      "source": "GALIP",
+      "logit": 10.8604,
+      "score": 1,
+      "latencyMs": 11052.2
+    },
+    {
+      "imageName": "000081.png",
+      "label": 1,
+      "source": "GALIP",
+      "logit": 11.8035,
+      "score": 1,
+      "latencyMs": 10491.4
+    },
+    {
+      "imageName": "00000744.png",
+      "label": 1,
+      "source": "IdeogramV2",
+      "logit": 6.0526,
+      "score": 0.9977,
+      "latencyMs": 9217.5
+    },
+    {
+      "imageName": "00000318.png",
+      "label": 1,
+      "source": "IdeogramV2",
+      "logit": 2.7361,
+      "score": 0.9391,
+      "latencyMs": 5474.9
+    },
+    {
+      "imageName": "00000060.png",
+      "label": 1,
+      "source": "IdeogramV2",
+      "logit": 0.9824,
+      "score": 0.7276,
+      "latencyMs": 6038.1
+    },
+    {
+      "imageName": "00000724.png",
+      "label": 1,
+      "source": "IdeogramV2",
+      "logit": 1.1611,
+      "score": 0.7615,
+      "latencyMs": 5688.8
+    },
+    {
+      "imageName": "00000395.png",
+      "label": 1,
+      "source": "IdeogramV2",
+      "logit": 1.9979,
+      "score": 0.8806,
+      "latencyMs": 5596.1
+    },
+    {
+      "imageName": "000670.png",
+      "label": 1,
+      "source": "LCM_lora_ssd1b",
+      "logit": 13.5947,
+      "score": 1,
+      "latencyMs": 5261.2
+    },
+    {
+      "imageName": "000960.png",
+      "label": 1,
+      "source": "LCM_lora_ssd1b",
+      "logit": 13.2151,
+      "score": 1,
+      "latencyMs": 5036.1
+    },
+    {
+      "imageName": "000233.png",
+      "label": 1,
+      "source": "LCM_lora_ssd1b",
+      "logit": 9.3066,
+      "score": 0.9999,
+      "latencyMs": 4460.6
+    },
+    {
+      "imageName": "000250.png",
+      "label": 1,
+      "source": "LCM_lora_ssd1b",
+      "logit": 13.7005,
+      "score": 1,
+      "latencyMs": 1171.1
+    },
+    {
+      "imageName": "000831.png",
+      "label": 1,
+      "source": "LCM_lora_ssd1b",
+      "logit": 8.9564,
+      "score": 0.9999,
+      "latencyMs": 1015.7
+    },
+    {
+      "imageName": "00000143.png",
+      "label": 1,
+      "source": "Dalle3",
+      "logit": 6.0632,
+      "score": 0.9977,
+      "latencyMs": 1122.4
+    },
+    {
+      "imageName": "00000208.png",
+      "label": 1,
+      "source": "Dalle3",
+      "logit": 11.8494,
+      "score": 1,
+      "latencyMs": 1028.3
+    },
+    {
+      "imageName": "00000248.png",
+      "label": 1,
+      "source": "Dalle3",
+      "logit": 11.9094,
+      "score": 1,
+      "latencyMs": 1060.5
+    },
+    {
+      "imageName": "00000252.png",
+      "label": 1,
+      "source": "Dalle3",
+      "logit": 1.8582,
+      "score": 0.8651,
+      "latencyMs": 1048.9
+    },
+    {
+      "imageName": "00000346.png",
+      "label": 1,
+      "source": "Dalle3",
+      "logit": 9.1144,
+      "score": 0.9999,
+      "latencyMs": 1095.9
+    }
+  ]
+}

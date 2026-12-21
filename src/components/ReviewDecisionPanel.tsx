@@ -14,18 +14,22 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatTimestamp, type SupportedLanguage } from "@/lib/preferences";
-import { getRoleMeta, hasPermission, parseUserRole, type UserRole } from "@/lib/rbac";
+import { hasPermission, parseUserRole, type UserRole } from "@/lib/rbac";
+import { getLocalizedRoleMeta, workspaceText, type WorkspaceCopyKey } from "@/lib/workspace-copy";
 import {
   RELATIONAL_WORKFLOW_WRITES_AVAILABLE,
   WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE,
 } from "@/lib/workflow-persistence";
-import {
-  type ReviewDecisionRecord,
-  type ReviewDecisionType,
-} from "@/lib/vault-storage";
+import { type ReviewDecisionRecord, type ReviewDecisionType } from "@/lib/vault-storage";
 
 const DECISION_META: Record<
   ReviewDecisionType,
@@ -33,13 +37,15 @@ const DECISION_META: Record<
 > = {
   APPROVE: {
     label: "Approve case",
-    description: "Closes the case with an approved reviewer disposition. This does not establish media authenticity.",
+    description:
+      "Closes the case with an approved reviewer disposition. This does not establish media authenticity.",
     badgeClass: "border-chart-1/35 bg-chart-1/10 text-chart-1",
     icon: CheckCircle2,
   },
   REJECT: {
     label: "Reject case",
-    description: "Closes the case with a rejected reviewer disposition. This does not establish that media is synthetic or manipulated.",
+    description:
+      "Closes the case with a rejected reviewer disposition. This does not establish that media is synthetic or manipulated.",
     badgeClass: "border-destructive/35 bg-destructive/10 text-destructive",
     icon: XCircle,
   },
@@ -84,6 +90,8 @@ export function ReviewDecisionPanel({
 }) {
   const canDecide = hasPermission(role, "review:decide");
   const canFlag = hasPermission(role, "review:flag");
+  const text = (key: WorkspaceCopyKey, values?: Record<string, string | number>) =>
+    workspaceText(language, key, values);
 
   const [decision, setDecision] = useState<ReviewDecisionType>(canDecide ? "APPROVE" : "FLAG");
   const [reasonCode, setReasonCode] = useState<string>(REASON_CODES[0]);
@@ -93,24 +101,32 @@ export function ReviewDecisionPanel({
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!RELATIONAL_WORKFLOW_WRITES_AVAILABLE) {
-      toast.error(WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE);
+      toast.error(text(WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE));
       return;
     }
     if (decision !== "FLAG" && !canDecide) {
-      toast.error("Analysts may Flag cases; Approve, Reject, and Escalate require Reviewer, Lead Investigator, or Admin role.");
+      toast.error(
+        text(
+          "Analysts may Flag cases; Approve, Reject, and Escalate require Reviewer, Lead Investigator, or Admin role.",
+        ),
+      );
       return;
     }
     if (decision !== "APPROVE" && comment.trim().length < 5) {
-      toast.error("Please enter reviewer rationale (at least 5 characters) for Reject, Flag, or Escalate.");
+      toast.error(
+        text(
+          "Please enter reviewer rationale (at least 5 characters) for Reject, Flag, or Escalate.",
+        ),
+      );
       return;
     }
     setSubmitting(true);
     try {
       await onSubmitDecision({ decision, comment: comment.trim(), reasonCode });
       setComment("");
-      toast.success(`Review disposition "${decision}" recorded and synced.`);
+      toast.success(text('Review disposition "{decision}" recorded and synced.', { decision }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not record review decision.");
+      toast.error(err instanceof Error ? err.message : text("Could not record review decision."));
     } finally {
       setSubmitting(false);
     }
@@ -119,14 +135,17 @@ export function ReviewDecisionPanel({
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* Decision Form */}
-      <form className="space-y-5 rounded-xl border border-border bg-card p-6" onSubmit={(e) => void handleSubmit(e)}>
+      <form
+        className="space-y-5 rounded-xl border border-border bg-card p-6"
+        onSubmit={(e) => void handleSubmit(e)}
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Gavel className="size-4 text-primary" aria-hidden="true" />
-            <h2 className="text-base font-semibold">Record Human Disposition</h2>
+            <h2 className="text-base font-semibold">{text("Record Human Disposition")}</h2>
           </div>
           <Badge variant="outline" className="font-mono text-[10px] uppercase">
-            {getRoleMeta(role).label}
+            {getLocalizedRoleMeta(role, language).label}
           </Badge>
         </div>
 
@@ -150,14 +169,32 @@ export function ReviewDecisionPanel({
                 } ${!allowed ? "cursor-not-allowed opacity-45" : ""}`}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
-                <span>{option}</span>
+                <span>
+                  {text(
+                    option === "APPROVE"
+                      ? "Approve"
+                      : option === "REJECT"
+                        ? "Reject"
+                        : option === "FLAG"
+                          ? "Flag"
+                          : "Escalate",
+                  )}
+                </span>
               </button>
             );
           })}
         </div>
 
         <p className="rounded-md border border-border bg-muted/25 px-3 py-2 text-xs text-muted-foreground">
-          {DECISION_META[decision].description}
+          {text(
+            decision === "APPROVE"
+              ? "Closes the case with an approved reviewer disposition. This does not establish media authenticity."
+              : decision === "REJECT"
+                ? "Closes the case with a rejected reviewer disposition. This does not establish that media is synthetic or manipulated."
+                : decision === "FLAG"
+                  ? "Keeps case in Pending Review with flagged anomaly rationale."
+                  : "Escalates high-risk evidence for formal compliance or legal review.",
+          )}
         </p>
 
         {!RELATIONAL_WORKFLOW_WRITES_AVAILABLE && (
@@ -165,7 +202,8 @@ export function ReviewDecisionPanel({
             className="rounded-md border border-chart-2/35 bg-chart-2/10 p-3 text-xs leading-5 text-foreground"
             role="status"
           >
-            {WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE} Existing decision records are an unverified, owner-editable Storage snapshot.
+            {text(WORKFLOW_PERSISTENCE_BLOCKED_MESSAGE)}{" "}
+            {text("Existing decision records are an unverified, owner-editable Storage snapshot.")}
           </p>
         )}
 
@@ -173,13 +211,18 @@ export function ReviewDecisionPanel({
           <div className="flex items-start gap-2 rounded-md border border-chart-2/35 bg-chart-2/10 p-3 text-xs text-foreground">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-chart-2" aria-hidden="true" />
             <span>
-              Your current role ({getRoleMeta(role).label}) can Flag cases for secondary inspection. Contact a workspace administrator to request an authorized role change.
+              {text(
+                "Your current role ({role}) can Flag cases for secondary inspection. Contact a workspace administrator to request an authorized role change.",
+                {
+                  role: getLocalizedRoleMeta(role, language).label,
+                },
+              )}
             </span>
           </div>
         )}
 
         <div className="space-y-2">
-          <Label htmlFor="review-reason-code">Disposition reason code</Label>
+          <Label htmlFor="review-reason-code">{text("Disposition reason code")}</Label>
           <Select
             value={reasonCode}
             onValueChange={setReasonCode}
@@ -191,7 +234,17 @@ export function ReviewDecisionPanel({
             <SelectContent>
               {REASON_CODES.map((code) => (
                 <SelectItem key={code} value={code}>
-                  {code.replaceAll("_", " ")}
+                  {text(
+                    code === "REVIEWER_ASSESSMENT"
+                      ? "Reviewer assessment"
+                      : code === "MEDIA_QUALITY_CONCERN"
+                        ? "Media quality concern"
+                        : code === "CONTEXT_MISMATCH"
+                          ? "Context mismatch"
+                          : code === "IDENTITY_CONCERN"
+                            ? "Identity concern"
+                            : "Compliance escalation",
+                  )}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -200,7 +253,8 @@ export function ReviewDecisionPanel({
 
         <div className="space-y-2">
           <Label htmlFor="review-comment">
-            Reviewer comments {decision !== "APPROVE" && <span className="text-destructive">*</span>}
+            {text("Reviewer comments")}{" "}
+            {decision !== "APPROVE" && <span className="text-destructive">*</span>}
           </Label>
           <Textarea
             id="review-comment"
@@ -209,7 +263,9 @@ export function ReviewDecisionPanel({
             value={comment}
             onChange={(event) => setComment(event.target.value)}
             disabled={!RELATIONAL_WORKFLOW_WRITES_AVAILABLE}
-            placeholder="Document reviewer observations and the rationale for this disposition..."
+            placeholder={text(
+              "Document reviewer observations and the rationale for this disposition...",
+            )}
           />
         </div>
 
@@ -219,7 +275,7 @@ export function ReviewDecisionPanel({
           disabled={submitting || !RELATIONAL_WORKFLOW_WRITES_AVAILABLE}
         >
           {submitting && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-          Submit {decision} disposition
+          {text("Submit {decision} disposition", { decision })}
         </Button>
       </form>
 
@@ -228,11 +284,15 @@ export function ReviewDecisionPanel({
         <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-2">
             <History className="size-4 text-primary" aria-hidden="true" />
-            <h2 className="text-base font-semibold">Stored Decision Snapshot ({decisions.length})</h2>
+            <h2 className="text-base font-semibold">
+              {text("Stored Decision Snapshot ({count})", { count: decisions.length })}
+            </h2>
           </div>
         </div>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">
-          These legacy Storage records are editable by the case owner and are not an authoritative or append-only review history.
+          {text(
+            "These legacy Storage records are editable by the case owner and are not an authoritative or append-only review history.",
+          )}
         </p>
 
         {decisions.length > 0 ? (
@@ -245,14 +305,40 @@ export function ReviewDecisionPanel({
                 <li key={item.id} className="space-y-2 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Badge variant="outline" className={meta.badgeClass}>
-                      {item.decision}
+                      {text(
+                        item.decision === "APPROVE"
+                          ? "Approve"
+                          : item.decision === "REJECT"
+                            ? "Reject"
+                            : item.decision === "FLAG"
+                              ? "Flag"
+                              : "Escalate",
+                      )}
                     </Badge>
-                    <time className="font-mono text-[10px] uppercase text-muted-foreground" dateTime={item.createdAt}>
+                    <time
+                      className="font-mono text-[10px] uppercase text-muted-foreground"
+                      dateTime={item.createdAt}
+                    >
                       {formatTimestamp(item.createdAt, { language, timezone })}
                     </time>
                   </div>
                   <p className="text-xs font-medium text-foreground">
-                    {item.reasonCode.replaceAll("_", " ")} · Status: {item.previousStatus} → {item.nextStatus}
+                    {text(
+                      item.reasonCode === "REVIEWER_ASSESSMENT"
+                        ? "Reviewer assessment"
+                        : item.reasonCode === "MEDIA_QUALITY_CONCERN"
+                          ? "Media quality concern"
+                          : item.reasonCode === "CONTEXT_MISMATCH"
+                            ? "Context mismatch"
+                            : item.reasonCode === "IDENTITY_CONCERN"
+                              ? "Identity concern"
+                              : "Compliance escalation",
+                    )}{" "}
+                    ·{" "}
+                    {text("Status: {from} → {to}", {
+                      from: item.previousStatus,
+                      to: item.nextStatus,
+                    })}
                   </p>
                   {item.comment && (
                     <p className="rounded-md bg-muted/30 px-3 py-2 text-xs leading-5 text-muted-foreground">
@@ -260,8 +346,12 @@ export function ReviewDecisionPanel({
                     </p>
                   )}
                   <p className="font-mono text-[10px] uppercase text-muted-foreground">
-                    Reviewer: {item.reviewerName} (
-                    {reviewerRole ? getRoleMeta(reviewerRole).label : "Unknown role (unverified)"})
+                    {text("Reviewer: {name} ({role})", {
+                      name: item.reviewerName,
+                      role: reviewerRole
+                        ? getLocalizedRoleMeta(reviewerRole, language).label
+                        : text("Unknown role (unverified)"),
+                    })}
                     {item.reportSha256 ? ` · SHA ${item.reportSha256.slice(0, 10)}…` : ""}
                   </p>
                 </li>
@@ -270,9 +360,11 @@ export function ReviewDecisionPanel({
           </ol>
         ) : (
           <div className="py-12 text-center">
-            <p className="text-sm font-medium">No entries in the current snapshot</p>
+            <p className="text-sm font-medium">{text("No entries in the current snapshot")}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Review decision submission is disabled until trusted relational persistence is configured.
+              {text(
+                "Review decision submission is disabled until trusted relational persistence is configured.",
+              )}
             </p>
           </div>
         )}

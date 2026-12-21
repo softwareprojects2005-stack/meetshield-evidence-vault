@@ -95,7 +95,9 @@ async function readJsonArtifact<T>(path: string): Promise<T | null> {
     return JSON.parse(text) as T;
   } catch (error) {
     throw new Error(
-      error instanceof Error ? `Case artifact "${path}" is not valid JSON: ${error.message}` : `Case artifact "${path}" is not valid JSON.`,
+      error instanceof Error
+        ? `Case artifact "${path}" is not valid JSON: ${error.message}`
+        : `Case artifact "${path}" is not valid JSON.`,
     );
   }
 }
@@ -141,11 +143,16 @@ export async function appendVaultAuditEntry(
   return rejectUnbackedWorkflowWrite();
 }
 
-export async function loadCaseVaultBundle(userId: string, caseId: string): Promise<CaseVaultBundle> {
+export async function loadCaseVaultBundle(
+  userId: string,
+  caseId: string,
+): Promise<CaseVaultBundle> {
   const [forensicReportRaw, retentionRaw, decisionsRaw, auditRaw] = await Promise.all([
     readJsonArtifact<unknown>(caseArtifactPath(userId, caseId, "forensic-report.json")),
     readJsonArtifact<CaseRetentionState>(caseArtifactPath(userId, caseId, "retention-policy.json")),
-    readJsonArtifact<ReviewDecisionRecord[]>(caseArtifactPath(userId, caseId, "review-decisions.json")),
+    readJsonArtifact<ReviewDecisionRecord[]>(
+      caseArtifactPath(userId, caseId, "review-decisions.json"),
+    ),
     readJsonArtifact<VaultAuditEntry[]>(caseArtifactPath(userId, caseId, "audit-trail.json")),
   ]);
 
@@ -165,6 +172,7 @@ export async function loadCaseVaultBundle(userId: string, caseId: string): Promi
 export function caseVaultQueryOptions(userId: string, caseId: string) {
   return queryOptions({
     queryKey: ["meetshield", "case-vault", userId, caseId],
+    staleTime: 60_000,
     queryFn: () => loadCaseVaultBundle(userId, caseId),
   });
 }

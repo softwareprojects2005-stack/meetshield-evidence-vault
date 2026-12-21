@@ -25,6 +25,12 @@ type FaceWorkerResponse =
   | { kind: "error"; requestId: string; message: string }
   | { kind: "closed"; requestId: string };
 
+export const FACE_WORKER_CLOSE_TIMEOUT_MS = 1500;
+
+export function getFaceWasmRoot(isDevelopment: boolean): string {
+  return isDevelopment ? "/node_modules/@mediapipe/tasks-vision/wasm" : "/mediapipe-wasm";
+}
+
 export class FaceSampler {
   private worker: Worker | null = null;
   private pending = new Map<
@@ -37,6 +43,7 @@ export class FaceSampler {
   private status: "AVAILABLE" | "UNAVAILABLE" | "FAILED" | "CANCELLED" = "UNAVAILABLE";
   private failureReason: string | null = null;
   private abortListener: (() => void) | null = null;
+  private closeRequested = false;
 
   constructor(private readonly signal?: AbortSignal) {}
 
@@ -111,6 +118,7 @@ export class FaceSampler {
         }
       };
       this.worker.onerror = (event) => {
+        if (this.closeRequested || this.signal?.aborted) return;
         this.status = "FAILED";
         this.failureReason = event.message || "The face-worker could not run.";
         for (const pending of this.pending.values()) {
@@ -131,13 +139,16 @@ export class FaceSampler {
         {
           kind: "init",
           requestId: crypto.randomUUID(),
-          wasmRoot: import.meta.env.DEV
-            ? "/node_modules/@mediapipe/tasks-vision/wasm"
-            : "/mediapipe-wasm",
+          wasmRoot: getFaceWasmRoot(import.meta.env.DEV),
           modelAssetPath: "/models/face_landmarker.task",
         },
         30_000,
       ).then((result) => {
+        if (this.signal?.aborted || this.closeRequested) {
+          this.status = "CANCELLED";
+          this.failureReason = "Face sampling was cancelled.";
+          throw this.abortError();
+        }
         if (result instanceof Error && result.message === "MediaPipe face processor initialized.") {
           this.status = "AVAILABLE";
           this.failureReason = null;
@@ -182,6 +193,8 @@ export class FaceSampler {
   }
 
   close(): void {
+    if (this.closeRequested) return;
+    this.closeRequested = true;
     if (this.signal && this.abortListener) {
       this.signal.removeEventListener("abort", this.abortListener);
     }
@@ -205,8 +218,7 @@ export class FaceSampler {
           if (!pending) return;
           this.pending.delete(closeRequestId);
           pending.resolve(new Error("Worker close acknowledgement timed out."));
-          worker.terminate();
-        }, 500);
+        }, FACE_WORKER_CLOSE_TIMEOUT_MS);
         this.pending.set(closeRequestId, {
           timeout: closeTimeout,
           resolve: () => {

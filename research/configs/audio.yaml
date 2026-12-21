@@ -1,0 +1,21 @@
+protocol_version: "1.0.0"
+status: "PLANNING_ONLY"
+sample_rate_hz: 16000
+channel_policy: "MONO_DOWNMIX_PRE_REGISTER"
+segment:
+  duration_seconds: 4
+  stride_seconds: 2
+  short_clip_policy: "ABSTAIN"
+baselines:
+  - "LFCC_SVM"
+  - "LOG_MEL_LIGHTWEIGHT_CNN"
+deferred_comparisons:
+  - "LCNN"
+  - "RawNet2"
+labels:
+  positive_definition: "SPOOF_FROM_AUDIO_LABEL_ONLY"
+  infer_from_video_label: false
+evaluation:
+  unseen_generation_required: true
+  group_keys: ["subject_id", "source_video_id", "original_media_id"]
+  locked_test: false

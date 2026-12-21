@@ -3,14 +3,40 @@ import type { User } from "@supabase/supabase-js";
 import { normalizeUserRole, type UserRole } from "@/lib/rbac";
 import type { ThemeMode } from "@/lib/theme";
 
-export type SupportedLanguage = "en" | "es" | "fr" | "de" | "ja";
+export const SUPPORTED_LANGUAGES = ["en", "es"] as const;
+export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+export const PUBLIC_LANGUAGE_STORAGE_KEY = "meetshield.publicLanguage";
+
+export function normalizeSupportedLanguage(value: unknown): SupportedLanguage {
+  return value === "es" ? "es" : "en";
+}
+
+export function getStoredPublicLanguage(): SupportedLanguage {
+  if (typeof window === "undefined") return "en";
+  try {
+    const stored = window.localStorage.getItem(PUBLIC_LANGUAGE_STORAGE_KEY);
+    const language = normalizeSupportedLanguage(stored);
+    if (stored !== null && stored !== language) {
+      window.localStorage.setItem(PUBLIC_LANGUAGE_STORAGE_KEY, language);
+    }
+    return language;
+  } catch {
+    return "en";
+  }
+}
+
+export function setStoredPublicLanguage(language: unknown): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PUBLIC_LANGUAGE_STORAGE_KEY, normalizeSupportedLanguage(language));
+  } catch {
+    // Public localization remains usable when storage is unavailable.
+  }
+}
 
 export const LANGUAGE_OPTIONS: { value: SupportedLanguage; label: string; locale: string }[] = [
   { value: "en", label: "English (US)", locale: "en-US" },
   { value: "es", label: "Español", locale: "es-ES" },
-  { value: "fr", label: "Français", locale: "fr-FR" },
-  { value: "de", label: "Deutsch", locale: "de-DE" },
-  { value: "ja", label: "日本語", locale: "ja-JP" },
 ];
 
 export const COMMON_TIMEZONES = [
@@ -68,11 +94,28 @@ export function detectLocalTimezone(): string {
   }
 }
 
+function isValidTimezone(value: unknown): value is string {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value.trim() }).format(0);
+    return true;
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
+function normalizeTimezone(value: unknown, fallback = "UTC"): string {
+  if (isValidTimezone(value)) return value.trim();
+  if (isValidTimezone(fallback)) return fallback.trim();
+  return "UTC";
+}
+
 export function getDefaultPreferences(): UserPreferences {
   return {
     theme: "dark",
     language: "en",
-    timezone: detectLocalTimezone(),
+    timezone: "UTC",
     notifications: {
       caseStatusChanges: true,
       highRiskAlerts: true,
@@ -90,18 +133,13 @@ export function extractExtendedProfile(user: User): ExtendedProfileMetadata {
 
   const themeRaw = prefsRaw["theme"];
   const theme: ThemeMode =
-    themeRaw === "light" || themeRaw === "dark" || themeRaw === "system" ? themeRaw : defaults.theme;
+    themeRaw === "light" || themeRaw === "dark" || themeRaw === "system"
+      ? themeRaw
+      : defaults.theme;
 
-  const langRaw = prefsRaw["language"];
-  const language: SupportedLanguage =
-    langRaw === "en" || langRaw === "es" || langRaw === "fr" || langRaw === "de" || langRaw === "ja"
-      ? langRaw
-      : defaults.language;
+  const language = normalizeSupportedLanguage(prefsRaw["language"]);
 
-  const timezone =
-    typeof prefsRaw["timezone"] === "string" && prefsRaw["timezone"].trim()
-      ? prefsRaw["timezone"]
-      : defaults.timezone;
+  const timezone = normalizeTimezone(prefsRaw["timezone"], defaults.timezone);
 
   const badgeFallback = `INV-${user.id.replaceAll("-", "").slice(0, 6).toUpperCase()}`;
 
@@ -112,7 +150,8 @@ export function extractExtendedProfile(user: User): ExtendedProfileMetadata {
     organization: typeof meta["organization"] === "string" ? meta["organization"] : "",
     phone: typeof meta["phone"] === "string" ? meta["phone"] : "",
     bio: typeof meta["bio"] === "string" ? meta["bio"] : "",
-    badgeId: typeof meta["badgeId"] === "string" && meta["badgeId"] ? meta["badgeId"] : badgeFallback,
+    badgeId:
+      typeof meta["badgeId"] === "string" && meta["badgeId"] ? meta["badgeId"] : badgeFallback,
     preferences: {
       theme,
       language,
@@ -140,7 +179,24 @@ export function extractExtendedProfile(user: User): ExtendedProfileMetadata {
 }
 
 export function getLocaleForLanguage(language: SupportedLanguage): string {
-  return LANGUAGE_OPTIONS.find((item) => item.value === language)?.locale ?? "en-US";
+  return language === "es" ? "es-ES" : "en-US";
+}
+
+export function applyDocumentLocale(language: SupportedLanguage, timezone: string): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.lang = language;
+  root.dataset["timezone"] = normalizeTimezone(timezone);
+  root.dir = "ltr";
+}
+
+export function formatNumber(
+  value: number,
+  language: SupportedLanguage = "en",
+  options?: Intl.NumberFormatOptions,
+): string {
+  if (!Number.isFinite(value)) return "0";
+  return new Intl.NumberFormat(getLocaleForLanguage(language), options).format(value);
 }
 
 export function formatTimestamp(
@@ -150,17 +206,10 @@ export function formatTimestamp(
   const date = new Date(isoValue);
   if (Number.isNaN(date.getTime())) return isoValue;
   const locale = getLocaleForLanguage(options?.language ?? "en");
-  const timeZone = options?.timezone || detectLocalTimezone();
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: "medium",
-      ...(options?.includeTime === false ? {} : { timeStyle: "short" }),
-      timeZone,
-    }).format(date);
-  } catch {
-    return new Intl.DateTimeFormat("en-US", {
-      dateStyle: "medium",
-      ...(options?.includeTime === false ? {} : { timeStyle: "short" }),
-    }).format(date);
-  }
+  const timeZone = normalizeTimezone(options?.timezone);
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    ...(options?.includeTime === false ? {} : { timeStyle: "short" }),
+    timeZone,
+  }).format(date);
 }

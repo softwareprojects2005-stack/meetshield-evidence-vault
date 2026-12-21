@@ -1,0 +1,2057 @@
+{
+  "schemaVersion": "meetshield-controlled-reference-evaluation-v1",
+  "scope": "OFFLINE_SYNTHETIC_REFERENCE_ONLY",
+  "tools": {
+    "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 9.1-full_build-www.gyan.dev Copyright (c) 2007-2026 the FFmpeg developers"
+  },
+  "fixture": {
+    "file": "controlled-h264-pcm-offset.mkv",
+    "sha256": "b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09",
+    "sizeBytes": 116890,
+    "requestedGeneratorOffsetsSec": {
+      "video": {
+        "numerator": 0,
+        "denominator": 1
+      },
+      "audio": {
+        "numerator": 3,
+        "denominator": 4
+      }
+    },
+    "actualContainerStartSec": 0,
+    "actualMuxedStreamStarts": {
+      "video": {
+        "index": 0,
+        "codec": "h264",
+        "streamTimeBase": "1/1000",
+        "actualStart": {
+          "numerator": "0",
+          "denominator": "1"
+        },
+        "packetCount": 20
+      },
+      "audio": {
+        "index": 1,
+        "codec": "pcm_s16le",
+        "streamTimeBase": "1/1000",
+        "decodedSampleTimeBase": "1/48000",
+        "actualStart": {
+          "numerator": "3",
+          "denominator": "4"
+        },
+        "packetCount": 47
+      }
+    }
+  },
+  "fixtureReferenceManifest": {
+    "schemaVersion": "meetshield-controlled-reference-fixture-v1",
+    "generator": {
+      "name": "MeetShield controlled source-clock reference fixture",
+      "version": "1.0.0",
+      "ffmpegArguments": [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=64x64:rate=10:duration=2",
+        "-itsoffset",
+        "0.75",
+        "-f",
+        "lavfi",
+        "-i",
+        "aevalsrc=if(lt(mod(t\\,0.5)\\,0.02)\\,0.8\\,0):s=48000:d=1",
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:a:0",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-tune",
+        "zerolatency",
+        "-bf",
+        "0",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "pcm_s16le",
+        "-copyts",
+        "-avoid_negative_ts",
+        "disabled",
+        "-fflags",
+        "+bitexact",
+        "-metadata",
+        "creation_time=2000-01-01T00:00:00Z"
+      ],
+      "requestedOffsetsSec": {
+        "video": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "audio": {
+          "numerator": 3,
+          "denominator": 4
+        }
+      },
+      "sourceDurationsSec": {
+        "video": 2,
+        "audio": 1
+      },
+      "note": "Requested generator offsets are not ground truth; actual output PTS below are independently probed."
+    },
+    "tools": {
+      "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "ffprobe": "ffprobe version 9.1-full_build-www.gyan.dev Copyright (c) 2007-2026 the FFmpeg developers"
+    },
+    "bounds": {
+      "maxFixtureBytes": 5242880,
+      "maxDurationSec": 5,
+      "maxPacketsPerStream": 1000,
+      "maxDecodedAudioSamples": 1000000,
+      "maxDecodedVideoFrames": 100
+    },
+    "fixture": {
+      "file": "controlled-h264-pcm-offset.mkv",
+      "sha256": "b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09",
+      "sizeBytes": 116890,
+      "container": "matroska,webm",
+      "containerStartTimeSec": 0,
+      "durationSec": 2,
+      "probeArtifact": "controlled-h264-pcm-offset.mkv.ffprobe.json",
+      "probeArtifactSha256": "59146bd7c952ad96829e0d6ec1d738fcae1a07be8f44fd31974ea09ec00cc2d6",
+      "streams": [
+        {
+          "id": "video-0",
+          "index": 0,
+          "type": "video",
+          "codec": "h264",
+          "timeBase": {
+            "numerator": 1,
+            "denominator": 1000
+          },
+          "startPts": "0",
+          "startTimeSec": 0,
+          "durationTicks": null,
+          "durationSec": null,
+          "sampleRateHz": null,
+          "channelCount": null,
+          "initialPaddingSamples": null,
+          "hasBFrames": 0,
+          "packets": [
+            {
+              "pts": "0",
+              "dts": "0",
+              "duration": "100",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "100",
+              "dts": "100",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "200",
+              "dts": "200",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "300",
+              "dts": "300",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "400",
+              "dts": "400",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "500",
+              "dts": "500",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "600",
+              "dts": "600",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "700",
+              "dts": "700",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "800",
+              "dts": "800",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "900",
+              "dts": "900",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "1000",
+              "dts": "1000",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "1100",
+              "dts": "1100",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "1200",
+              "dts": "1200",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "1300",
+              "dts": "1300",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "1400",
+              "dts": "1400",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "1500",
+              "dts": "1500",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "1600",
+              "dts": "1600",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "1700",
+              "dts": "1700",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "1800",
+              "dts": "1800",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            },
+            {
+              "pts": "1900",
+              "dts": "1900",
+              "duration": "100",
+              "flags": "___",
+              "sideData": []
+            }
+          ],
+          "frames": [
+            {
+              "presentationTimestamp": "0",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": [
+                {
+                  "side_data_type": "H.26[45] User Data Unregistered SEI message"
+                }
+              ]
+            },
+            {
+              "presentationTimestamp": "100",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "200",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "300",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "400",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "500",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "600",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "700",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "800",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "900",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1000",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1100",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1200",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1300",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1400",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1500",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1600",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1700",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1800",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1900",
+              "packetDuration": null,
+              "sampleCount": null,
+              "sideData": []
+            }
+          ]
+        },
+        {
+          "id": "audio-1",
+          "index": 1,
+          "type": "audio",
+          "codec": "pcm_s16le",
+          "timeBase": {
+            "numerator": 1,
+            "denominator": 1000
+          },
+          "startPts": "750",
+          "startTimeSec": 0.75,
+          "durationTicks": null,
+          "durationSec": null,
+          "sampleRateHz": 48000,
+          "channelCount": 1,
+          "initialPaddingSamples": 0,
+          "hasBFrames": null,
+          "packets": [
+            {
+              "pts": "750",
+              "dts": "750",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "771",
+              "dts": "771",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "793",
+              "dts": "793",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "814",
+              "dts": "814",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "835",
+              "dts": "835",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "857",
+              "dts": "857",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "878",
+              "dts": "878",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "899",
+              "dts": "899",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "921",
+              "dts": "921",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "942",
+              "dts": "942",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "963",
+              "dts": "963",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "985",
+              "dts": "985",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1006",
+              "dts": "1006",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1027",
+              "dts": "1027",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1049",
+              "dts": "1049",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1070",
+              "dts": "1070",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1091",
+              "dts": "1091",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1113",
+              "dts": "1113",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1134",
+              "dts": "1134",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1155",
+              "dts": "1155",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1177",
+              "dts": "1177",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1198",
+              "dts": "1198",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1219",
+              "dts": "1219",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1241",
+              "dts": "1241",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1262",
+              "dts": "1262",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1283",
+              "dts": "1283",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1305",
+              "dts": "1305",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1326",
+              "dts": "1326",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1347",
+              "dts": "1347",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1369",
+              "dts": "1369",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1390",
+              "dts": "1390",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1411",
+              "dts": "1411",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1433",
+              "dts": "1433",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1454",
+              "dts": "1454",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1475",
+              "dts": "1475",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1497",
+              "dts": "1497",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1518",
+              "dts": "1518",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1539",
+              "dts": "1539",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1561",
+              "dts": "1561",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1582",
+              "dts": "1582",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1603",
+              "dts": "1603",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1625",
+              "dts": "1625",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1646",
+              "dts": "1646",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1667",
+              "dts": "1667",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1689",
+              "dts": "1689",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1710",
+              "dts": "1710",
+              "duration": "21",
+              "flags": "K__",
+              "sideData": []
+            },
+            {
+              "pts": "1731",
+              "dts": "1731",
+              "duration": "18",
+              "flags": "K__",
+              "sideData": []
+            }
+          ],
+          "frames": [
+            {
+              "presentationTimestamp": "750",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "771",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "793",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "814",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "835",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "857",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "878",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "899",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "921",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "942",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "963",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "985",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1006",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1027",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1049",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1070",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1091",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1113",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1134",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1155",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1177",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1198",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1219",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1241",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1262",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1283",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1305",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1326",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1347",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1369",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1390",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1411",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1433",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1454",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1475",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1497",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1518",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1539",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1561",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1582",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1603",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1625",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1646",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1667",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1689",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1710",
+              "packetDuration": null,
+              "sampleCount": 1024,
+              "sideData": []
+            },
+            {
+              "presentationTimestamp": "1731",
+              "packetDuration": null,
+              "sampleCount": 896,
+              "sideData": []
+            }
+          ]
+        }
+      ]
+    },
+    "referenceExpectations": {
+      "commonOrigin": "Matroska container presentation timeline",
+      "videoStartSec": 0,
+      "audioStartSec": 0.75,
+      "videoFrameCount": 20,
+      "videoCoverageEndSec": 2,
+      "audioSampleRateHz": 48000,
+      "audioDecodedSampleCount": 48000,
+      "audioCoverageEndSec": 1.75,
+      "audioNonZeroSampleRanges": [
+        {
+          "start": 0,
+          "endExclusive": 960
+        },
+        {
+          "start": 24000,
+          "endExclusive": 24960
+        }
+      ],
+      "expectedOverlapSec": {
+        "start": 0.75,
+        "end": 1.75
+      },
+      "expectedVideoMinusAudioStartSec": -0.75
+    },
+    "boundaryExpectations": {
+      "videoCodec": "h264",
+      "audioCodec": "pcm_s16le",
+      "videoReordering": false,
+      "audioPrimingSamples": 0,
+      "audioPreSkipSamples": 0,
+      "audioFinalDiscardSamples": 0,
+      "editList": "not applicable to this Matroska fixture",
+      "expectedGaps": []
+    },
+    "landmarkMethod": {
+      "audio": "Exact non-zero runs in decoded mono PCM; values are measured after decoding.",
+      "video": "FFmpeg showinfo frame checksums at deterministic decoded presentation timestamps."
+    }
+  },
+  "runs": [
+    {
+      "sourceMediaSha256": "b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09",
+      "streams": {
+        "video": {
+          "index": 0,
+          "codec": "h264",
+          "streamTimeBase": "1/1000",
+          "actualStart": {
+            "numerator": "0",
+            "denominator": "1"
+          },
+          "packetCount": 20
+        },
+        "audio": {
+          "index": 1,
+          "codec": "pcm_s16le",
+          "streamTimeBase": "1/1000",
+          "decodedSampleTimeBase": "1/48000",
+          "actualStart": {
+            "numerator": "3",
+            "denominator": "4"
+          },
+          "packetCount": 47
+        }
+      },
+      "decodedVideo": {
+        "timeBase": "1/1000",
+        "frames": [
+          {
+            "index": 0,
+            "pts": "0",
+            "duration": "100",
+            "checksum": "76e0555b"
+          },
+          {
+            "index": 1,
+            "pts": "100",
+            "duration": "100",
+            "checksum": "bc005715"
+          },
+          {
+            "index": 2,
+            "pts": "200",
+            "duration": "100",
+            "checksum": "4bbc4deb"
+          },
+          {
+            "index": 3,
+            "pts": "300",
+            "duration": "100",
+            "checksum": "0c214a40"
+          },
+          {
+            "index": 4,
+            "pts": "400",
+            "duration": "100",
+            "checksum": "55f247c3"
+          },
+          {
+            "index": 5,
+            "pts": "500",
+            "duration": "100",
+            "checksum": "111343f7"
+          },
+          {
+            "index": 6,
+            "pts": "600",
+            "duration": "100",
+            "checksum": "cf5d489e"
+          },
+          {
+            "index": 7,
+            "pts": "700",
+            "duration": "100",
+            "checksum": "6fbe4f31"
+          },
+          {
+            "index": 8,
+            "pts": "800",
+            "duration": "100",
+            "checksum": "27a9505c"
+          },
+          {
+            "index": 9,
+            "pts": "900",
+            "duration": "100",
+            "checksum": "a6fe519d"
+          },
+          {
+            "index": 10,
+            "pts": "1000",
+            "duration": "100",
+            "checksum": "f9be4dc3"
+          },
+          {
+            "index": 11,
+            "pts": "1100",
+            "duration": "100",
+            "checksum": "80375124"
+          },
+          {
+            "index": 12,
+            "pts": "1200",
+            "duration": "100",
+            "checksum": "4af556b5"
+          },
+          {
+            "index": 13,
+            "pts": "1300",
+            "duration": "100",
+            "checksum": "06625bde"
+          },
+          {
+            "index": 14,
+            "pts": "1400",
+            "duration": "100",
+            "checksum": "c9af6337"
+          },
+          {
+            "index": 15,
+            "pts": "1500",
+            "duration": "100",
+            "checksum": "ddcd6378"
+          },
+          {
+            "index": 16,
+            "pts": "1600",
+            "duration": "100",
+            "checksum": "09c9613e"
+          },
+          {
+            "index": 17,
+            "pts": "1700",
+            "duration": "100",
+            "checksum": "c98c5fe6"
+          },
+          {
+            "index": 18,
+            "pts": "1800",
+            "duration": "100",
+            "checksum": "5f35630f"
+          },
+          {
+            "index": 19,
+            "pts": "1900",
+            "duration": "100",
+            "checksum": "2f26612e"
+          }
+        ],
+        "coverage": {
+          "start": {
+            "numerator": "0",
+            "denominator": "1"
+          },
+          "end": {
+            "numerator": "2",
+            "denominator": "1"
+          }
+        }
+      },
+      "decodedAudio": {
+        "timeBase": "1/48000",
+        "frameCount": 47,
+        "sampleCount": 48000,
+        "pcmBytes": 96000,
+        "pcmSha256": "620d491076d887ca566defa743c900d57ca324d9eb6e4760e840ae035603457c",
+        "nonZeroSampleRanges": [
+          {
+            "start": 0,
+            "endExclusive": 960
+          },
+          {
+            "start": 24000,
+            "endExclusive": 24960
+          }
+        ],
+        "sourceClockLandmarks": [
+          {
+            "start": {
+              "numerator": "3",
+              "denominator": "4"
+            },
+            "end": {
+              "numerator": "77",
+              "denominator": "100"
+            }
+          },
+          {
+            "start": {
+              "numerator": "5",
+              "denominator": "4"
+            },
+            "end": {
+              "numerator": "127",
+              "denominator": "100"
+            }
+          }
+        ],
+        "ffprobePacketTimestampMaxDeltaTicks": "1",
+        "ffprobePacketTimestampNonzeroDeltaCount": 15,
+        "coverage": {
+          "start": {
+            "numerator": "3",
+            "denominator": "4"
+          },
+          "end": {
+            "numerator": "7",
+            "denominator": "4"
+          }
+        }
+      },
+      "alignment": {
+        "outcome": "AVAILABLE",
+        "reason": "Both verified mappings expose the same source origin and complete overlapping coverage.",
+        "commonOrigin": "CONTAINER_PRESENTATION",
+        "commonOriginId": "matroska-presentation:b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09",
+        "offsetVideoMinusAudio": {
+          "numerator": "-3",
+          "denominator": "4"
+        },
+        "overlap": {
+          "start": {
+            "numerator": "3",
+            "denominator": "4"
+          },
+          "end": {
+            "numerator": "7",
+            "denominator": "4"
+          }
+        },
+        "uncertainty": {
+          "numerator": "97",
+          "denominator": "48000"
+        }
+      },
+      "evidenceBundle": {
+        "schemaVersion": "meetshield-evidence-v1",
+        "evidence": [
+          {
+            "schemaVersion": "meetshield-evidence-v1",
+            "id": "av-synchronization-eligibility",
+            "branch": "AUDIO_VIDEO_SYNCHRONIZATION",
+            "category": "source_clock_alignment",
+            "status": "AVAILABLE",
+            "measurement": {
+              "metric": "common_clock_offset",
+              "value": -0.75,
+              "unit": "seconds"
+            },
+            "sourceInterval": {
+              "timeBase": {
+                "stream": "CONTAINER",
+                "clockId": "matroska-presentation:b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09",
+                "origin": "CONTAINER_PRESENTATION",
+                "description": "Verified common source clock; no unverified zero fallback."
+              },
+              "startSec": 0.75,
+              "endSec": 1.75
+            },
+            "quality": {
+              "status": "PASS",
+              "conditions": [
+                {
+                  "id": "SOURCE_MEDIA_ID",
+                  "status": "PASS",
+                  "description": "Audio and video mappings refer to the same source-media integrity identifier.",
+                  "observed": "Both mappings belong to one analysis request."
+                },
+                {
+                  "id": "COMMON_SOURCE_ORIGIN",
+                  "status": "PASS",
+                  "description": "Both timelines expose a verified mapping to the same source origin.",
+                  "observed": "matroska-presentation:b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09"
+                },
+                {
+                  "id": "TIMESTAMP_COVERAGE",
+                  "status": "PASS",
+                  "description": "Both timelines provide complete, finite, monotonic coverage.",
+                  "observed": "Overlap: 0.750000-1.750000 seconds"
+                },
+                {
+                  "id": "PACKET_DISCONTINUITIES",
+                  "status": "PASS",
+                  "description": "Packet gaps and stream discontinuities are either absent or explicitly preserved.",
+                  "observed": "No unresolved gaps or discontinuities were detected."
+                }
+              ],
+              "summary": "Verified common-origin, complete audio/video coverage passed eligibility checks."
+            },
+            "uncertainty": {
+              "kind": "INTERVAL",
+              "lowerBound": -0.7520208333333334,
+              "upperBound": -0.7479791666666666,
+              "unit": "seconds",
+              "intervalCoverage": null,
+              "explanation": "The interval combines recorded mapping uncertainty; it is not a confidence score."
+            },
+            "method": {
+              "id": "meetshield-source-clock-eligibility",
+              "version": "meetshield-source-clock-eligibility-v1",
+              "evaluationStatus": "EXPERIMENTAL",
+              "evaluationReference": null
+            },
+            "engine": {
+              "id": "meetshield-source-clock",
+              "version": "meetshield-source-clock-v1"
+            },
+            "preprocessing": {
+              "id": "rational-source-clock-mapping",
+              "version": "meetshield-rational-timestamp-v1",
+              "configuration": {
+                "audioMappingId": "b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09:audio:1",
+                "videoMappingId": "b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09:video:0",
+                "commonOriginId": "matroska-presentation:b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09",
+                "outcome": "AVAILABLE",
+                "gapsPreserved": true,
+                "offsetNumerator": "-3",
+                "offsetDenominator": "4"
+              }
+            },
+            "explanation": {
+              "templateId": "av-sync.available.v1",
+              "summary": "A verified common-clock offset was mapped between complete stream coverage.",
+              "limitations": [
+                "This technical alignment does not establish authenticity, identity, manipulation or fraud.",
+                "Unknown origins and unsupported codec/container paths remain abstentions.",
+                "Both verified mappings expose the same source origin and complete overlapping coverage."
+              ]
+            }
+          }
+        ],
+        "ruleTraces": [
+          {
+            "schemaVersion": "meetshield-evidence-v1",
+            "id": "av-sync-eligibility",
+            "ruleId": "source-clock-alignment-eligibility",
+            "ruleVersion": "1",
+            "inputEvidenceIds": ["av-synchronization-eligibility"],
+            "conditions": [
+              {
+                "id": "source-clock-common-origin",
+                "description": "Both streams share a verified common origin and complete coverage.",
+                "evaluation": "TRUE",
+                "evidenceIds": ["av-synchronization-eligibility"]
+              }
+            ],
+            "outcome": "SATISFIED",
+            "explanation": "The source-clock service found a justified common-origin mapping.",
+            "abstentionReasons": [],
+            "conflictingEvidenceIds": []
+          }
+        ]
+      },
+      "checks": [
+        {
+          "id": "single expected streams",
+          "status": "PASS",
+          "detail": "Expected exactly video stream 0 and audio stream 1."
+        },
+        {
+          "id": "reference tool versions",
+          "status": "PASS",
+          "detail": "Evaluation tool versions must match the generated fixture manifest."
+        },
+        {
+          "id": "fixture and decoder resource bounds",
+          "status": "PASS",
+          "detail": "Fixture duration, packet indexes, retained video metadata, and decoded PCM remain within declared limits."
+        },
+        {
+          "id": "saved FFprobe reference",
+          "status": "PASS",
+          "detail": "Fresh FFprobe stream/packet/frame output must match the hashed fixture reference manifest."
+        },
+        {
+          "id": "container",
+          "status": "PASS",
+          "detail": "Observed container: matroska,webm."
+        },
+        {
+          "id": "common container origin",
+          "status": "PASS",
+          "detail": "Observed container start: 0.000000."
+        },
+        {
+          "id": "codec identity",
+          "status": "PASS",
+          "detail": "Observed video/audio codecs: h264/pcm_s16le."
+        },
+        {
+          "id": "stream identity and time bases",
+          "status": "PASS",
+          "detail": "Expected FFprobe stream identities with exact 1/1000 presentation time bases."
+        },
+        {
+          "id": "actual muxed starts",
+          "status": "PASS",
+          "detail": "Actual FFprobe stream PTS must confirm video 0 s and audio 0.75 s; requested offsets are not used as ground truth."
+        },
+        {
+          "id": "decoder time bases",
+          "status": "PASS",
+          "detail": "Decoded video must retain the stream tick and decoded audio must expose a 1/48000 sample clock."
+        },
+        {
+          "id": "codec boundaries",
+          "status": "PASS",
+          "detail": "Expected non-reordered H.264 and PCM with no priming, pre-skip, or final discard."
+        },
+        {
+          "id": "audio sample clock",
+          "status": "PASS",
+          "detail": "FFprobe sample rate 48000 Hz; FFmpeg decoded 48000 Hz."
+        },
+        {
+          "id": "decoded video PTS cross-check",
+          "status": "PASS",
+          "detail": "Decoded 20 video frame landmarks and compared them with FFprobe."
+        },
+        {
+          "id": "video frame landmarks",
+          "status": "PASS",
+          "detail": "All 20 deterministic decoded video frame checksums must be distinct."
+        },
+        {
+          "id": "video coverage and gaps",
+          "status": "PASS",
+          "detail": "Decoded video PTS must cover 0-2 s contiguously with no frame gaps."
+        },
+        {
+          "id": "decoded audio sample mapping",
+          "status": "PASS",
+          "detail": "Decoded 48000 contiguous PCM samples; raw PCM bytes 96000."
+        },
+        {
+          "id": "decoded audio PTS cross-check",
+          "status": "PASS",
+          "detail": "Decoded audio sample-frame PTS and sample counts agree with FFprobe within one 1/1000 stream tick."
+        },
+        {
+          "id": "packet timing quantization",
+          "status": "PASS",
+          "detail": "Maximum FFprobe packet end discrepancy is 1 stream tick(s); decoded sample PTS are contiguous."
+        },
+        {
+          "id": "audio frame reference",
+          "status": "PASS",
+          "detail": "Audio packet/frame references and decoded sample count are bounded and available."
+        },
+        {
+          "id": "audio signal landmarks",
+          "status": "PASS",
+          "detail": "Observed decoded non-zero ranges: [{\"start\":0,\"endExclusive\":960},{\"start\":24000,\"endExclusive\":24960}]."
+        },
+        {
+          "id": "alignment against independently probed reference",
+          "status": "PASS",
+          "detail": "The shared rational eligibility service must match video-minus-audio offset -3/4 s, overlap [3/4, 7/4] s, and uncertainty 97/48000 s."
+        },
+        {
+          "id": "versioned synchronization evidence",
+          "status": "PASS",
+          "detail": "The existing Evidence Contract adapter must serialize the verified alignment and a satisfied rule trace."
+        }
+      ],
+      "runIndex": 1,
+      "elapsedMs": 875.85
+    },
+    {
+      "sourceMediaSha256": "b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09",
+      "streams": {
+        "video": {
+          "index": 0,
+          "codec": "h264",
+          "streamTimeBase": "1/1000",
+          "actualStart": {
+            "numerator": "0",
+            "denominator": "1"
+          },
+          "packetCount": 20
+        },
+        "audio": {
+          "index": 1,
+          "codec": "pcm_s16le",
+          "streamTimeBase": "1/1000",
+          "decodedSampleTimeBase": "1/48000",
+          "actualStart": {
+            "numerator": "3",
+            "denominator": "4"
+          },
+          "packetCount": 47
+        }
+      },
+      "decodedVideo": {
+        "timeBase": "1/1000",
+        "frames": [
+          {
+            "index": 0,
+            "pts": "0",
+            "duration": "100",
+            "checksum": "76e0555b"
+          },
+          {
+            "index": 1,
+            "pts": "100",
+            "duration": "100",
+            "checksum": "bc005715"
+          },
+          {
+            "index": 2,
+            "pts": "200",
+            "duration": "100",
+            "checksum": "4bbc4deb"
+          },
+          {
+            "index": 3,
+            "pts": "300",
+            "duration": "100",
+            "checksum": "0c214a40"
+          },
+          {
+            "index": 4,
+            "pts": "400",
+            "duration": "100",
+            "checksum": "55f247c3"
+          },
+          {
+            "index": 5,
+            "pts": "500",
+            "duration": "100",
+            "checksum": "111343f7"
+          },
+          {
+            "index": 6,
+            "pts": "600",
+            "duration": "100",
+            "checksum": "cf5d489e"
+          },
+          {
+            "index": 7,
+            "pts": "700",
+            "duration": "100",
+            "checksum": "6fbe4f31"
+          },
+          {
+            "index": 8,
+            "pts": "800",
+            "duration": "100",
+            "checksum": "27a9505c"
+          },
+          {
+            "index": 9,
+            "pts": "900",
+            "duration": "100",
+            "checksum": "a6fe519d"
+          },
+          {
+            "index": 10,
+            "pts": "1000",
+            "duration": "100",
+            "checksum": "f9be4dc3"
+          },
+          {
+            "index": 11,
+            "pts": "1100",
+            "duration": "100",
+            "checksum": "80375124"
+          },
+          {
+            "index": 12,
+            "pts": "1200",
+            "duration": "100",
+            "checksum": "4af556b5"
+          },
+          {
+            "index": 13,
+            "pts": "1300",
+            "duration": "100",
+            "checksum": "06625bde"
+          },
+          {
+            "index": 14,
+            "pts": "1400",
+            "duration": "100",
+            "checksum": "c9af6337"
+          },
+          {
+            "index": 15,
+            "pts": "1500",
+            "duration": "100",
+            "checksum": "ddcd6378"
+          },
+          {
+            "index": 16,
+            "pts": "1600",
+            "duration": "100",
+            "checksum": "09c9613e"
+          },
+          {
+            "index": 17,
+            "pts": "1700",
+            "duration": "100",
+            "checksum": "c98c5fe6"
+          },
+          {
+            "index": 18,
+            "pts": "1800",
+            "duration": "100",
+            "checksum": "5f35630f"
+          },
+          {
+            "index": 19,
+            "pts": "1900",
+            "duration": "100",
+            "checksum": "2f26612e"
+          }
+        ],
+        "coverage": {
+          "start": {
+            "numerator": "0",
+            "denominator": "1"
+          },
+          "end": {
+            "numerator": "2",
+            "denominator": "1"
+          }
+        }
+      },
+      "decodedAudio": {
+        "timeBase": "1/48000",
+        "frameCount": 47,
+        "sampleCount": 48000,
+        "pcmBytes": 96000,
+        "pcmSha256": "620d491076d887ca566defa743c900d57ca324d9eb6e4760e840ae035603457c",
+        "nonZeroSampleRanges": [
+          {
+            "start": 0,
+            "endExclusive": 960
+          },
+          {
+            "start": 24000,
+            "endExclusive": 24960
+          }
+        ],
+        "sourceClockLandmarks": [
+          {
+            "start": {
+              "numerator": "3",
+              "denominator": "4"
+            },
+            "end": {
+              "numerator": "77",
+              "denominator": "100"
+            }
+          },
+          {
+            "start": {
+              "numerator": "5",
+              "denominator": "4"
+            },
+            "end": {
+              "numerator": "127",
+              "denominator": "100"
+            }
+          }
+        ],
+        "ffprobePacketTimestampMaxDeltaTicks": "1",
+        "ffprobePacketTimestampNonzeroDeltaCount": 15,
+        "coverage": {
+          "start": {
+            "numerator": "3",
+            "denominator": "4"
+          },
+          "end": {
+            "numerator": "7",
+            "denominator": "4"
+          }
+        }
+      },
+      "alignment": {
+        "outcome": "AVAILABLE",
+        "reason": "Both verified mappings expose the same source origin and complete overlapping coverage.",
+        "commonOrigin": "CONTAINER_PRESENTATION",
+        "commonOriginId": "matroska-presentation:b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09",
+        "offsetVideoMinusAudio": {
+          "numerator": "-3",
+          "denominator": "4"
+        },
+        "overlap": {
+          "start": {
+            "numerator": "3",
+            "denominator": "4"
+          },
+          "end": {
+            "numerator": "7",
+            "denominator": "4"
+          }
+        },
+        "uncertainty": {
+          "numerator": "97",
+          "denominator": "48000"
+        }
+      },
+      "evidenceBundle": {
+        "schemaVersion": "meetshield-evidence-v1",
+        "evidence": [
+          {
+            "schemaVersion": "meetshield-evidence-v1",
+            "id": "av-synchronization-eligibility",
+            "branch": "AUDIO_VIDEO_SYNCHRONIZATION",
+            "category": "source_clock_alignment",
+            "status": "AVAILABLE",
+            "measurement": {
+              "metric": "common_clock_offset",
+              "value": -0.75,
+              "unit": "seconds"
+            },
+            "sourceInterval": {
+              "timeBase": {
+                "stream": "CONTAINER",
+                "clockId": "matroska-presentation:b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09",
+                "origin": "CONTAINER_PRESENTATION",
+                "description": "Verified common source clock; no unverified zero fallback."
+              },
+              "startSec": 0.75,
+              "endSec": 1.75
+            },
+            "quality": {
+              "status": "PASS",
+              "conditions": [
+                {
+                  "id": "SOURCE_MEDIA_ID",
+                  "status": "PASS",
+                  "description": "Audio and video mappings refer to the same source-media integrity identifier.",
+                  "observed": "Both mappings belong to one analysis request."
+                },
+                {
+                  "id": "COMMON_SOURCE_ORIGIN",
+                  "status": "PASS",
+                  "description": "Both timelines expose a verified mapping to the same source origin.",
+                  "observed": "matroska-presentation:b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09"
+                },
+                {
+                  "id": "TIMESTAMP_COVERAGE",
+                  "status": "PASS",
+                  "description": "Both timelines provide complete, finite, monotonic coverage.",
+                  "observed": "Overlap: 0.750000-1.750000 seconds"
+                },
+                {
+                  "id": "PACKET_DISCONTINUITIES",
+                  "status": "PASS",
+                  "description": "Packet gaps and stream discontinuities are either absent or explicitly preserved.",
+                  "observed": "No unresolved gaps or discontinuities were detected."
+                }
+              ],
+              "summary": "Verified common-origin, complete audio/video coverage passed eligibility checks."
+            },
+            "uncertainty": {
+              "kind": "INTERVAL",
+              "lowerBound": -0.7520208333333334,
+              "upperBound": -0.7479791666666666,
+              "unit": "seconds",
+              "intervalCoverage": null,
+              "explanation": "The interval combines recorded mapping uncertainty; it is not a confidence score."
+            },
+            "method": {
+              "id": "meetshield-source-clock-eligibility",
+              "version": "meetshield-source-clock-eligibility-v1",
+              "evaluationStatus": "EXPERIMENTAL",
+              "evaluationReference": null
+            },
+            "engine": {
+              "id": "meetshield-source-clock",
+              "version": "meetshield-source-clock-v1"
+            },
+            "preprocessing": {
+              "id": "rational-source-clock-mapping",
+              "version": "meetshield-rational-timestamp-v1",
+              "configuration": {
+                "audioMappingId": "b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09:audio:1",
+                "videoMappingId": "b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09:video:0",
+                "commonOriginId": "matroska-presentation:b2d6c290e4b9d470493ebd99d253062bb822df76c30aa69a1f05f25111b76c09",
+                "outcome": "AVAILABLE",
+                "gapsPreserved": true,
+                "offsetNumerator": "-3",
+                "offsetDenominator": "4"
+              }
+            },
+            "explanation": {
+              "templateId": "av-sync.available.v1",
+              "summary": "A verified common-clock offset was mapped between complete stream coverage.",
+              "limitations": [
+                "This technical alignment does not establish authenticity, identity, manipulation or fraud.",
+                "Unknown origins and unsupported codec/container paths remain abstentions.",
+                "Both verified mappings expose the same source origin and complete overlapping coverage."
+              ]
+            }
+          }
+        ],
+        "ruleTraces": [
+          {
+            "schemaVersion": "meetshield-evidence-v1",
+            "id": "av-sync-eligibility",
+            "ruleId": "source-clock-alignment-eligibility",
+            "ruleVersion": "1",
+            "inputEvidenceIds": ["av-synchronization-eligibility"],
+            "conditions": [
+              {
+                "id": "source-clock-common-origin",
+                "description": "Both streams share a verified common origin and complete coverage.",
+                "evaluation": "TRUE",
+                "evidenceIds": ["av-synchronization-eligibility"]
+              }
+            ],
+            "outcome": "SATISFIED",
+            "explanation": "The source-clock service found a justified common-origin mapping.",
+            "abstentionReasons": [],
+            "conflictingEvidenceIds": []
+          }
+        ]
+      },
+      "checks": [
+        {
+          "id": "single expected streams",
+          "status": "PASS",
+          "detail": "Expected exactly video stream 0 and audio stream 1."
+        },
+        {
+          "id": "reference tool versions",
+          "status": "PASS",
+          "detail": "Evaluation tool versions must match the generated fixture manifest."
+        },
+        {
+          "id": "fixture and decoder resource bounds",
+          "status": "PASS",
+          "detail": "Fixture duration, packet indexes, retained video metadata, and decoded PCM remain within declared limits."
+        },
+        {
+          "id": "saved FFprobe reference",
+          "status": "PASS",
+          "detail": "Fresh FFprobe stream/packet/frame output must match the hashed fixture reference manifest."
+        },
+        {
+          "id": "container",
+          "status": "PASS",
+          "detail": "Observed container: matroska,webm."
+        },
+        {
+          "id": "common container origin",
+          "status": "PASS",
+          "detail": "Observed container start: 0.000000."
+        },
+        {
+          "id": "codec identity",
+          "status": "PASS",
+          "detail": "Observed video/audio codecs: h264/pcm_s16le."
+        },
+        {
+          "id": "stream identity and time bases",
+          "status": "PASS",
+          "detail": "Expected FFprobe stream identities with exact 1/1000 presentation time bases."
+        },
+        {
+          "id": "actual muxed starts",
+          "status": "PASS",
+          "detail": "Actual FFprobe stream PTS must confirm video 0 s and audio 0.75 s; requested offsets are not used as ground truth."
+        },
+        {
+          "id": "decoder time bases",
+          "status": "PASS",
+          "detail": "Decoded video must retain the stream tick and decoded audio must expose a 1/48000 sample clock."
+        },
+        {
+          "id": "codec boundaries",
+          "status": "PASS",
+          "detail": "Expected non-reordered H.264 and PCM with no priming, pre-skip, or final discard."
+        },
+        {
+          "id": "audio sample clock",
+          "status": "PASS",
+          "detail": "FFprobe sample rate 48000 Hz; FFmpeg decoded 48000 Hz."
+        },
+        {
+          "id": "decoded video PTS cross-check",
+          "status": "PASS",
+          "detail": "Decoded 20 video frame landmarks and compared them with FFprobe."
+        },
+        {
+          "id": "video frame landmarks",
+          "status": "PASS",
+          "detail": "All 20 deterministic decoded video frame checksums must be distinct."
+        },
+        {
+          "id": "video coverage and gaps",
+          "status": "PASS",
+          "detail": "Decoded video PTS must cover 0-2 s contiguously with no frame gaps."
+        },
+        {
+          "id": "decoded audio sample mapping",
+          "status": "PASS",
+          "detail": "Decoded 48000 contiguous PCM samples; raw PCM bytes 96000."
+        },
+        {
+          "id": "decoded audio PTS cross-check",
+          "status": "PASS",
+          "detail": "Decoded audio sample-frame PTS and sample counts agree with FFprobe within one 1/1000 stream tick."
+        },
+        {
+          "id": "packet timing quantization",
+          "status": "PASS",
+          "detail": "Maximum FFprobe packet end discrepancy is 1 stream tick(s); decoded sample PTS are contiguous."
+        },
+        {
+          "id": "audio frame reference",
+          "status": "PASS",
+          "detail": "Audio packet/frame references and decoded sample count are bounded and available."
+        },
+        {
+          "id": "audio signal landmarks",
+          "status": "PASS",
+          "detail": "Observed decoded non-zero ranges: [{\"start\":0,\"endExclusive\":960},{\"start\":24000,\"endExclusive\":24960}]."
+        },
+        {
+          "id": "alignment against independently probed reference",
+          "status": "PASS",
+          "detail": "The shared rational eligibility service must match video-minus-audio offset -3/4 s, overlap [3/4, 7/4] s, and uncertainty 97/48000 s."
+        },
+        {
+          "id": "versioned synchronization evidence",
+          "status": "PASS",
+          "detail": "The existing Evidence Contract adapter must serialize the verified alignment and a satisfied rule trace."
+        }
+      ],
+      "runIndex": 2,
+      "elapsedMs": 657.822
+    }
+  ],
+  "repeatability": {
+    "status": "PASS",
+    "evaluations": 2,
+    "compared": "source hash, stream identities, decoded PTS, frame checksums, PCM hash, landmarks, alignment, and check outcomes"
+  },
+  "capability": {
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "testedPath": "Matroska / H.264 (no B-frames) + PCM S16LE",
+    "implementation": "FFmpeg/FFprobe local command-line reference evaluator",
+    "commonOriginMethod": "Matroska presentation timestamps preserved with FFmpeg -copyts and cross-checked against FFprobe PTS.",
+    "browserRuntime": null,
+    "productionBrowserEligible": false,
+    "supportedClaim": "A synthetic 2-second H.264 / 48 kHz mono PCM fixture maps to a common Matroska presentation timeline in this FFmpeg reference evaluator.",
+    "limitations": [
+      "This is not a production browser decoder or a real-world media support claim.",
+      "Only a short synthetic Matroska fixture with one H.264 and one PCM stream was tested.",
+      "AAC/MP4 edit lists, Opus pre-skip, general gaps, trimming, variable frame rate, truncation, and cross-browser decoding are not verified by this path.",
+      "The production browser engine still has no source-PTS-to-decoded-audio mapping."
+    ]
+  },
+  "performance": {
+    "measuredRunTimesMs": [875.85, 657.822],
+    "decodedPcmBytesRetainedPerRun": [96000, 96000],
+    "retainedVideoFrames": 0,
+    "peakProcessMemoryBytes": null,
+    "peakMemoryNote": "Not measured; FFmpeg child-process peak RSS was not instrumented.",
+    "browserWorkerBehavior": "Not applicable; this is a local reference CLI, not application processing.",
+    "cancellation": "Subprocesses have a 30-second timeout; application worker cancellation is not exercised.",
+    "productionBundleImpactBytes": 0
+  }
+}

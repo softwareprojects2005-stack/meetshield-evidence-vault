@@ -14,7 +14,11 @@ import {
   deriveLandmarkCoverage,
 } from "@/lib/forensic/face-sampling";
 import { calculateFaceFrameDimensions } from "@/lib/forensic/shared-frame-sampling";
-import { FaceSampler } from "@/lib/forensic/face-sampler";
+import {
+  FACE_WORKER_CLOSE_TIMEOUT_MS,
+  FaceSampler,
+  getFaceWasmRoot,
+} from "@/lib/forensic/face-sampler";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -95,6 +99,11 @@ function makeObservation(
 }
 
 describe("shared face-sampling foundation", () => {
+  it("uses package WASM in development and public WASM in production", () => {
+    expect(getFaceWasmRoot(true)).toBe("/node_modules/@mediapipe/tasks-vision/wasm");
+    expect(getFaceWasmRoot(false)).toBe("/mediapipe-wasm");
+  });
+
   it("creates valid single-face, no-face and multiple-face observations", () => {
     expect(makeObservation(0, 0.5, "FACE_AVAILABLE").detectedFaceCount).toBe(1);
     expect(makeObservation(1, 1.5, "NO_FACE").detectedFaceCount).toBe(0);
@@ -243,6 +252,379 @@ describe("shared face-sampling foundation", () => {
     expect(instances).toHaveLength(1);
     await new Promise((resolve) => window.setTimeout(resolve, 150));
     expect(instances[0]?.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("preserves the close acknowledgement when cancellation cleanup calls close twice", async () => {
+    const instances: Array<{
+      onmessage: ((event: MessageEvent) => void) | null;
+      closeRequestId: string | null;
+      terminate: ReturnType<typeof vi.fn>;
+    }> = [];
+    class TestWorker {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      closeRequestId: string | null = null;
+      terminate = vi.fn();
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(message: { kind: string; requestId: string }) {
+        if (message.kind === "init") {
+          queueMicrotask(() =>
+            this.onmessage?.(
+              new MessageEvent("message", {
+                data: { kind: "initialized", requestId: message.requestId },
+              }),
+            ),
+          );
+        }
+        if (message.kind === "close") {
+          this.closeRequestId = message.requestId;
+        }
+      }
+    }
+    vi.stubGlobal("Worker", TestWorker);
+    vi.stubGlobal("createImageBitmap", vi.fn());
+
+    const controller = new AbortController();
+    const sampler = new FaceSampler(controller.signal);
+    await sampler.initialize();
+    controller.abort();
+    sampler.close();
+
+    const worker = instances[0];
+    if (!worker?.closeRequestId) throw new Error("The worker close request was not sent.");
+    expect(worker.terminate).not.toHaveBeenCalled();
+
+    worker.onmessage?.(
+      new MessageEvent("message", {
+        data: { kind: "closed", requestId: worker.closeRequestId },
+      }),
+    );
+
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    expect(sampler.getStatus()).toBe("CANCELLED");
+  });
+
+  it("terminates a worker after the bounded close timeout when acknowledgement never arrives", async () => {
+    vi.useFakeTimers();
+    try {
+      const instances: Array<{
+        onmessage: ((event: MessageEvent) => void) | null;
+        closeRequests: string[];
+        terminate: ReturnType<typeof vi.fn>;
+      }> = [];
+      class TestWorker {
+        onmessage: ((event: MessageEvent) => void) | null = null;
+        onerror: ((event: ErrorEvent) => void) | null = null;
+        closeRequests: string[] = [];
+        terminate = vi.fn();
+        constructor() {
+          instances.push(this);
+        }
+        postMessage(message: { kind: string; requestId: string }) {
+          if (message.kind === "init") {
+            this.onmessage?.(
+              new MessageEvent("message", {
+                data: { kind: "initialized", requestId: message.requestId },
+              }),
+            );
+          }
+          if (message.kind === "close") this.closeRequests.push(message.requestId);
+        }
+      }
+      vi.stubGlobal("Worker", TestWorker);
+      vi.stubGlobal("createImageBitmap", vi.fn());
+
+      const controller = new AbortController();
+      const sampler = new FaceSampler(controller.signal);
+      await sampler.initialize();
+      controller.abort();
+      sampler.close();
+
+      const worker = instances[0];
+      if (!worker) throw new Error("The face worker was not created.");
+      expect(worker.closeRequests).toHaveLength(1);
+      expect(worker.terminate).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(FACE_WORKER_CLOSE_TIMEOUT_MS - 1);
+      expect(worker.terminate).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(worker.terminate).toHaveBeenCalledOnce();
+      expect(sampler.getStatus()).toBe("CANCELLED");
+      sampler.close();
+      expect(worker.terminate).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores initialization delivered after timeout termination and permits a fresh sampler", async () => {
+    vi.useFakeTimers();
+    try {
+      const instances: Array<{
+        onmessage: ((event: MessageEvent) => void) | null;
+        initRequestId: string | null;
+        terminate: ReturnType<typeof vi.fn>;
+      }> = [];
+      class TestWorker {
+        onmessage: ((event: MessageEvent) => void) | null = null;
+        onerror: ((event: ErrorEvent) => void) | null = null;
+        initRequestId: string | null = null;
+        terminate = vi.fn();
+        private readonly workerId: number;
+        constructor() {
+          this.workerId = instances.length + 1;
+          instances.push(this);
+        }
+        postMessage(message: { kind: string; requestId: string }) {
+          if (message.kind === "init") {
+            this.initRequestId = message.requestId;
+            if (this.workerId === 2) {
+              this.onmessage?.(
+                new MessageEvent("message", {
+                  data: { kind: "initialized", requestId: message.requestId },
+                }),
+              );
+            }
+          }
+          if (message.kind === "close" && this.workerId === 2) {
+            window.setTimeout(
+              () =>
+                this.onmessage?.(
+                  new MessageEvent("message", {
+                    data: { kind: "closed", requestId: message.requestId },
+                  }),
+                ),
+              0,
+            );
+          }
+        }
+      }
+      vi.stubGlobal("Worker", TestWorker);
+      vi.stubGlobal("createImageBitmap", vi.fn());
+
+      const controller = new AbortController();
+      const cancelledSampler = new FaceSampler(controller.signal);
+      const initialization = cancelledSampler.initialize();
+      const cancelledWorker = instances[0];
+      if (!cancelledWorker?.initRequestId) {
+        throw new Error("The cancelled worker did not receive an initialization request.");
+      }
+      controller.abort();
+      await initialization;
+      await vi.advanceTimersByTimeAsync(FACE_WORKER_CLOSE_TIMEOUT_MS);
+
+      expect(cancelledWorker.terminate).toHaveBeenCalledOnce();
+      cancelledWorker.onmessage?.(
+        new MessageEvent("message", {
+          data: { kind: "initialized", requestId: cancelledWorker.initRequestId },
+        }),
+      );
+      expect(cancelledSampler.getStatus()).toBe("CANCELLED");
+      expect(cancelledSampler.getFailureReason()).toBe("Face sampling was cancelled.");
+
+      const freshSampler = new FaceSampler();
+      await freshSampler.initialize();
+      expect(freshSampler.getStatus()).toBe("AVAILABLE");
+      freshSampler.close();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(instances[1]?.terminate).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not let an initialization response racing with abort revive the sampler", async () => {
+    const instances: Array<{
+      onerror: ((event: ErrorEvent) => void) | null;
+      terminate: ReturnType<typeof vi.fn>;
+    }> = [];
+    class TestWorker {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      terminate = vi.fn();
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(message: { kind: string; requestId: string }) {
+        if (message.kind === "init") {
+          this.onmessage?.(
+            new MessageEvent("message", {
+              data: { kind: "initialized", requestId: message.requestId },
+            }),
+          );
+        }
+      }
+    }
+    vi.stubGlobal("Worker", TestWorker);
+    vi.stubGlobal("createImageBitmap", vi.fn());
+
+    const controller = new AbortController();
+    const sampler = new FaceSampler(controller.signal);
+    const initialization = sampler.initialize();
+    controller.abort();
+
+    await initialization;
+    const worker = instances[0];
+    worker?.onerror?.(new ErrorEvent("error", { message: "late worker failure" }));
+
+    expect(sampler.getStatus()).toBe("CANCELLED");
+    expect(sampler.getFailureReason()).toBe("Face sampling was cancelled.");
+  });
+
+  it("ignores an initialization response delivered after the worker was closed", async () => {
+    const instances: Array<{
+      onmessage: ((event: MessageEvent) => void) | null;
+      onerror: ((event: ErrorEvent) => void) | null;
+      initRequestId: string | null;
+      closeRequestId: string | null;
+      terminate: ReturnType<typeof vi.fn>;
+    }> = [];
+    class TestWorker {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      initRequestId: string | null = null;
+      closeRequestId: string | null = null;
+      terminate = vi.fn();
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(message: { kind: string; requestId: string }) {
+        if (message.kind === "init") this.initRequestId = message.requestId;
+        if (message.kind === "close") this.closeRequestId = message.requestId;
+      }
+    }
+    vi.stubGlobal("Worker", TestWorker);
+    vi.stubGlobal("createImageBitmap", vi.fn());
+
+    const controller = new AbortController();
+    const sampler = new FaceSampler(controller.signal);
+    const initialization = sampler.initialize();
+    controller.abort();
+    await initialization;
+
+    const closedWorker = instances[0];
+    if (!closedWorker?.initRequestId || !closedWorker.closeRequestId) {
+      throw new Error("The worker initialization and close requests were not sent.");
+    }
+    closedWorker.onmessage?.(
+      new MessageEvent("message", {
+        data: { kind: "initialized", requestId: closedWorker.initRequestId },
+      }),
+    );
+    closedWorker.onerror?.(new ErrorEvent("error", { message: "late worker failure" }));
+
+    expect(sampler.getStatus()).toBe("CANCELLED");
+    expect(closedWorker.terminate).not.toHaveBeenCalled();
+
+    closedWorker.onmessage?.(
+      new MessageEvent("message", {
+        data: { kind: "closed", requestId: closedWorker.closeRequestId },
+      }),
+    );
+    expect(closedWorker.terminate).toHaveBeenCalledOnce();
+    expect(sampler.getStatus()).toBe("CANCELLED");
+  });
+
+  it("marks a worker error during initialization as failed and cleans it up", async () => {
+    const instances: Array<{
+      onmessage: ((event: MessageEvent) => void) | null;
+      onerror: ((event: ErrorEvent) => void) | null;
+      closeRequestId: string | null;
+      terminate: ReturnType<typeof vi.fn>;
+    }> = [];
+    class TestWorker {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      closeRequestId: string | null = null;
+      terminate = vi.fn();
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(message: { kind: string; requestId: string }) {
+        if (message.kind === "init") {
+          queueMicrotask(() =>
+            this.onerror?.(
+              new ErrorEvent("error", { message: "Worker stopped during initialization." }),
+            ),
+          );
+        }
+        if (message.kind === "close") {
+          this.closeRequestId = message.requestId;
+          queueMicrotask(() =>
+            this.onmessage?.(
+              new MessageEvent("message", {
+                data: { kind: "closed", requestId: message.requestId },
+              }),
+            ),
+          );
+        }
+      }
+    }
+    vi.stubGlobal("Worker", TestWorker);
+    vi.stubGlobal("createImageBitmap", vi.fn());
+
+    const sampler = new FaceSampler(new AbortController().signal);
+    await sampler.initialize();
+    expect(sampler.getStatus()).toBe("FAILED");
+    expect(sampler.getFailureReason()).toBe("Worker stopped during initialization.");
+
+    sampler.close();
+    await Promise.resolve();
+    expect(instances[0]?.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("surfaces worker initialization errors as failed and permits cleanup", async () => {
+    const instances: Array<{
+      onmessage: ((event: MessageEvent) => void) | null;
+      closeRequestId: string | null;
+      terminate: ReturnType<typeof vi.fn>;
+    }> = [];
+    class TestWorker {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      closeRequestId: string | null = null;
+      terminate = vi.fn();
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(message: { kind: string; requestId: string }) {
+        if (message.kind === "init") {
+          queueMicrotask(() =>
+            this.onmessage?.(
+              new MessageEvent("message", {
+                data: {
+                  kind: "error",
+                  requestId: message.requestId,
+                  message: "Model asset unavailable.",
+                },
+              }),
+            ),
+          );
+        }
+        if (message.kind === "close") this.closeRequestId = message.requestId;
+      }
+    }
+    vi.stubGlobal("Worker", TestWorker);
+    vi.stubGlobal("createImageBitmap", vi.fn());
+
+    const sampler = new FaceSampler(new AbortController().signal);
+    await sampler.initialize();
+
+    expect(sampler.getStatus()).toBe("FAILED");
+    expect(sampler.getFailureReason()).toBe("Model asset unavailable.");
+
+    sampler.close();
+    const failedWorker = instances[0];
+    if (!failedWorker?.closeRequestId) throw new Error("The worker close request was not sent.");
+    failedWorker.onmessage?.(
+      new MessageEvent("message", {
+        data: { kind: "closed", requestId: failedWorker.closeRequestId },
+      }),
+    );
+    expect(failedWorker.terminate).toHaveBeenCalledOnce();
   });
 
   it("rejects cancellation before worker initialization and prevents successful status", async () => {
